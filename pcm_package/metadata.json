@@ -24,7 +24,7 @@
   },
   "versions": [
     {
-      "version": "1.02",
+      "version": "1.03",
       "status": "stable",
       "kicad_version": "9.0",
       "download_url": "https://github.com/Ihysol/kicad-library-manager/releases/download/V1.02/kicad-library-manager-1.02.zip",

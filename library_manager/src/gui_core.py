@@ -69,7 +69,7 @@ except ImportError:
 # Logging
 # =========================
 logger = logging.getLogger("kicad_library_manager")
-APP_VERSION = "v1.02"
+APP_VERSION = "v1.03"
 
 
 def ensure_logger(handler: logging.Handler | None = None, level: int = logging.INFO) -> None:
