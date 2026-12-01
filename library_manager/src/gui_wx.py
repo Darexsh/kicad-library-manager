@@ -233,6 +233,19 @@ def set_button_icon(btn: wx.Button, art_id, position=wx.RIGHT):
         btn.SetBitmap(bmp, position)
 
 
+def create_empty_state_panel(parent, message: str):
+    """Create a muted message centered in the available list area."""
+    panel = wx.Panel(parent)
+    layout = wx.BoxSizer(wx.VERTICAL)
+    layout.AddStretchSpacer(1)
+    label = wx.StaticText(panel, label=message, style=wx.ALIGN_CENTER)
+    label.SetForegroundColour(wx.Colour(160, 160, 160))
+    layout.Add(label, 0, wx.ALIGN_CENTER_HORIZONTAL | wx.LEFT | wx.RIGHT, 12)
+    layout.AddStretchSpacer(1)
+    panel.SetSizer(layout)
+    return panel, label
+
+
 # --- GUI Log handler (later attached to wx.TextCtrl in MainFrame) ---
 class WxGuiLogHandler(logging.Handler):
     """Custom logging handler that forwards logs into wx TextCtrl."""
@@ -1379,23 +1392,36 @@ class MainFrame(wx.Frame):
         self.zip_vbox.Add(h_zip_top, 0, wx.BOTTOM, 5)
 
         # === ZIP file list ===
+        self.zip_list_panel = wx.Panel(self.tab_zip)
+        self.zip_list_sizer = wx.BoxSizer(wx.VERTICAL)
         self.zip_file_list = dv.DataViewListCtrl(
-            self.tab_zip,
+            self.zip_list_panel,
             style=dv.DV_ROW_LINES | dv.DV_VERT_RULES | dv.DV_SINGLE
         )
+        self.zip_empty_panel, self.zip_empty_label = create_empty_state_panel(
+            self.zip_list_panel,
+            "No ZIP archives found.\nDrop a ZIP here or select a folder above.",
+        )
+        self.zip_file_list.Hide()
+        self.zip_list_sizer.Add(self.zip_file_list, 1, wx.EXPAND)
+        self.zip_list_sizer.Add(self.zip_empty_panel, 1, wx.EXPAND)
+        self.zip_list_panel.SetSizer(self.zip_list_sizer)
         self.zip_col_include = self.zip_file_list.AppendToggleColumn("Include", width=80)
         self.zip_col_include.SetAlignment(wx.ALIGN_CENTER)
         self.zip_col_name = self.zip_file_list.AppendTextColumn("Archive Name", width=300)
         self.zip_col_status = self.zip_file_list.AppendIconTextColumn("Status", width=250, align=wx.ALIGN_LEFT)
         self.zip_col_delete = self.zip_file_list.AppendTextColumn("Delete", width=80, align=wx.ALIGN_CENTER)
         self.zip_file_list.SetDropTarget(ZipFileDropTarget(self))
+        self.zip_list_panel.SetDropTarget(ZipFileDropTarget(self))
+        self.zip_empty_panel.SetDropTarget(ZipFileDropTarget(self))
+        self.zip_empty_label.SetDropTarget(ZipFileDropTarget(self))
         self.zip_file_list.Bind(dv.EVT_DATAVIEW_ITEM_VALUE_CHANGED, self.on_zip_checkbox_changed)
         self.zip_file_list.Bind(dv.EVT_DATAVIEW_ITEM_ACTIVATED, self.on_zip_delete_clicked)
         
         # dynamically resize columns to always fill 100%
         self.zip_file_list.Bind(wx.EVT_SIZE, self.on_resize_zip_columns)        
         self.zip_vbox.Add(wx.StaticText(self.tab_zip, label="ZIP Archives:"), 0, wx.BOTTOM, 5)
-        self.zip_vbox.Add(self.zip_file_list, 1, wx.EXPAND | wx.BOTTOM, 5)
+        self.zip_vbox.Add(self.zip_list_panel, 1, wx.EXPAND | wx.BOTTOM, 5)
 
         # === Option checkbox ===
         self.chk_use_symbol_name = wx.CheckBox(
@@ -1443,12 +1469,25 @@ class MainFrame(wx.Frame):
         h_sym_top.Add(self.chk_master_symbols, 0, wx.ALIGN_CENTER_VERTICAL)
         self.sym_vbox.Add(h_sym_top, 0, wx.BOTTOM, 5)
         
-        self.symbol_list = dv.DataViewListCtrl(self.tab_symbol, style=dv.DV_ROW_LINES | dv.DV_VERT_RULES)
+        self.symbol_list_panel = wx.Panel(self.tab_symbol)
+        self.symbol_list_sizer = wx.BoxSizer(wx.VERTICAL)
+        self.symbol_list = dv.DataViewListCtrl(
+            self.symbol_list_panel,
+            style=dv.DV_ROW_LINES | dv.DV_VERT_RULES,
+        )
+        self.symbol_empty_panel, self.symbol_empty_label = create_empty_state_panel(
+            self.symbol_list_panel,
+            "No project symbols found.\nImport a component or check the project's symbol library.",
+        )
+        self.symbol_list.Hide()
+        self.symbol_list_sizer.Add(self.symbol_list, 1, wx.EXPAND)
+        self.symbol_list_sizer.Add(self.symbol_empty_panel, 1, wx.EXPAND)
+        self.symbol_list_panel.SetSizer(self.symbol_list_sizer)
         self.sym_col_include = self.symbol_list.AppendToggleColumn("Include", width=80)
         self.sym_col_include.SetAlignment(wx.ALIGN_CENTER)
         self.sym_col_name = self.symbol_list.AppendTextColumn("Symbol", width=300)
         self.sym_vbox.Add(wx.StaticText(self.tab_symbol, label="Project Symbols:"), 0, wx.BOTTOM, 5)
-        self.sym_vbox.Add(self.symbol_list, 1, wx.EXPAND | wx.BOTTOM, 5)
+        self.sym_vbox.Add(self.symbol_list_panel, 1, wx.EXPAND | wx.BOTTOM, 5)
 
         # --- Export + Orphan Delete Buttons ---
         self.btn_export = wx.Button(self.tab_symbol, label="EXPORT SELECTED")
@@ -1706,7 +1745,7 @@ class MainFrame(wx.Frame):
         self.btn_open_schematic_folder = wx.Button(self.tab_export_schematic, label="Open Output Folder")
         set_button_icon(self.btn_open_schematic_folder, wx.ART_FOLDER_OPEN)
         h_sch_top.Add(self.btn_open_schematic_folder, 0, wx.LEFT, 8)
-        self.schematic_vbox.Add(h_sch_top, 0, wx.BOTTOM, 5)
+        self.schematic_vbox.Add(h_sch_top, 0, wx.ALL, 8)
 
         self.schematic_list = dv.DataViewListCtrl(
             self.tab_export_schematic,
@@ -1716,8 +1755,18 @@ class MainFrame(wx.Frame):
         self.sch_col_include = self.schematic_list.AppendToggleColumn("Include", width=80)
         self.sch_col_include.SetAlignment(wx.ALIGN_CENTER)
         self.sch_col_name = self.schematic_list.AppendTextColumn("Schematic", width=420)
-        self.schematic_vbox.Add(wx.StaticText(self.tab_export_schematic, label="Project Schematics:"), 0, wx.BOTTOM, 5)
-        self.schematic_vbox.Add(self.schematic_list, 1, wx.EXPAND | wx.BOTTOM, 5)
+        self.schematic_vbox.Add(
+            wx.StaticText(self.tab_export_schematic, label="Project Schematics:"),
+            0,
+            wx.LEFT | wx.RIGHT | wx.BOTTOM,
+            8,
+        )
+        self.schematic_vbox.Add(
+            self.schematic_list,
+            1,
+            wx.EXPAND | wx.LEFT | wx.RIGHT,
+            8,
+        )
 
         sch_actions_box = wx.StaticBoxSizer(wx.VERTICAL, self.tab_export_schematic, "Actions")
         sch_actions_row = wx.BoxSizer(wx.HORIZONTAL)
@@ -1754,7 +1803,7 @@ class MainFrame(wx.Frame):
         sch_actions_row.Add(sch_opts, 1, wx.EXPAND)
         sch_actions_box.Add(sch_actions_row, 0, wx.EXPAND | wx.ALL, 6)
         _tint_actions_box(sch_actions_box, actions_tint)
-        self.schematic_vbox.Add(sch_actions_box, 0, wx.EXPAND | wx.TOP, 5)
+        self.schematic_vbox.Add(sch_actions_box, 0, wx.EXPAND | wx.ALL, 8)
         self.rb_sch_format.Show(True)
         self.rb_sch_mode.Show(True)
         self.chk_sch_frame.Show(True)
@@ -1781,7 +1830,7 @@ class MainFrame(wx.Frame):
         self.btn_open_layer_folder = wx.Button(self.tab_export_layers, label="Open Output Folder")
         set_button_icon(self.btn_open_layer_folder, wx.ART_FOLDER_OPEN)
         h_layer_top.Add(self.btn_open_layer_folder, 0, wx.LEFT, 8)
-        self.layer_vbox.Add(h_layer_top, 0, wx.BOTTOM, 5)
+        self.layer_vbox.Add(h_layer_top, 0, wx.ALL, 8)
 
         self.layer_list = dv.DataViewListCtrl(
             self.tab_export_layers,
@@ -1791,8 +1840,18 @@ class MainFrame(wx.Frame):
         self.layer_col_include = self.layer_list.AppendToggleColumn("Include", width=80)
         self.layer_col_include.SetAlignment(wx.ALIGN_CENTER)
         self.layer_col_name = self.layer_list.AppendTextColumn("Layer", width=300)
-        self.layer_vbox.Add(wx.StaticText(self.tab_export_layers, label="PCB Layers:"), 0, wx.BOTTOM, 5)
-        self.layer_vbox.Add(self.layer_list, 1, wx.EXPAND | wx.BOTTOM, 5)
+        self.layer_vbox.Add(
+            wx.StaticText(self.tab_export_layers, label="PCB Layers:"),
+            0,
+            wx.LEFT | wx.RIGHT | wx.BOTTOM,
+            8,
+        )
+        self.layer_vbox.Add(
+            self.layer_list,
+            1,
+            wx.EXPAND | wx.LEFT | wx.RIGHT,
+            8,
+        )
 
         layer_actions_box = wx.StaticBoxSizer(wx.VERTICAL, self.tab_export_layers, "Actions")
         layer_actions_row = wx.BoxSizer(wx.HORIZONTAL)
@@ -1829,7 +1888,7 @@ class MainFrame(wx.Frame):
         layer_actions_row.Add(layer_opts, 1, wx.EXPAND)
         layer_actions_box.Add(layer_actions_row, 0, wx.EXPAND | wx.ALL, 6)
         _tint_actions_box(layer_actions_box, actions_tint)
-        self.layer_vbox.Add(layer_actions_box, 0, wx.EXPAND | wx.TOP, 5)
+        self.layer_vbox.Add(layer_actions_box, 0, wx.EXPAND | wx.ALL, 8)
         self.rb_layer_format.Show(True)
         self.rb_layer_mode.Show(True)
         self.chk_layer_frame.Show(True)
@@ -3915,6 +3974,10 @@ class MainFrame(wx.Frame):
 
         self.chk_master_zip.SetValue(False)
         self.chk_master_zip.SetLabel("Select All")
+        has_archives = bool(self.zip_rows)
+        self.zip_file_list.Show(has_archives)
+        self.zip_empty_panel.Show(not has_archives)
+        self.zip_list_panel.Layout()
         self.zip_file_list.Refresh()
 
     def refresh_symbol_list(self, symbols=None):
@@ -3925,6 +3988,10 @@ class MainFrame(wx.Frame):
             self.symbol_list.GetStore().AppendItem([False, sym])
         self.chk_master_symbols.SetValue(False)
         self.chk_master_symbols.SetLabel("Select All")
+        has_symbols = bool(symbols)
+        self.symbol_list.Show(has_symbols)
+        self.symbol_empty_panel.Show(not has_symbols)
+        self.symbol_list_panel.Layout()
 
     def refresh_schematic_list(self):
         self.schematic_list.GetStore().DeleteAllItems()
@@ -4120,7 +4187,20 @@ class MouserAutoOrderTab(wx.Panel):
         s.Add(header, 0, wx.LEFT | wx.RIGHT | wx.TOP, 0)
 
         # ---------- DataView for BOM rows ----------
-        self.dv = dv.DataViewListCtrl(self, style=dv.DV_ROW_LINES | dv.DV_VERT_RULES)
+        self.bom_table_panel = wx.Panel(self)
+        self.bom_table_sizer = wx.BoxSizer(wx.VERTICAL)
+        self.dv = dv.DataViewListCtrl(
+            self.bom_table_panel,
+            style=dv.DV_ROW_LINES | dv.DV_VERT_RULES,
+        )
+        self.empty_state_panel, self.empty_state_label = create_empty_state_panel(
+            self.bom_table_panel,
+            "No BOM loaded.\nGenerate a project BOM or open a BOM CSV.",
+        )
+        self.dv.Hide()
+        self.bom_table_sizer.Add(self.dv, 1, wx.EXPAND)
+        self.bom_table_sizer.Add(self.empty_state_panel, 1, wx.EXPAND)
+        self.bom_table_panel.SetSizer(self.bom_table_sizer)
         self.col_exclude = self.dv.AppendToggleColumn("Include", width=80) # Checkbox to include items
         self.col_exclude.SetAlignment(wx.ALIGN_CENTER)
         self.col_ref     = self.dv.AppendTextColumn("Reference", width=250)
@@ -4139,8 +4219,11 @@ class MouserAutoOrderTab(wx.Panel):
         self.COL_EXTRA = 4
         self.COL_FINAL = 5
         self.dv.SetDropTarget(BOMFileDropTarget(self))
+        self.bom_table_panel.SetDropTarget(BOMFileDropTarget(self))
+        self.empty_state_panel.SetDropTarget(BOMFileDropTarget(self))
+        self.empty_state_label.SetDropTarget(BOMFileDropTarget(self))
         self.SetDropTarget(BOMFileDropTarget(self))
-        s.Add(self.dv, 1, wx.EXPAND | wx.ALL, 0)
+        s.Add(self.bom_table_panel, 1, wx.EXPAND | wx.ALL, 0)
 
         actions_box = wx.StaticBoxSizer(wx.VERTICAL, self, "Actions")
         actions_row = wx.BoxSizer(wx.HORIZONTAL)
@@ -4178,6 +4261,19 @@ class MouserAutoOrderTab(wx.Panel):
 
     def _log_ui(self, text: str):
         wx.CallAfter(self.log, text)
+
+    def _update_empty_state(self):
+        has_rows = self.dv.GetStore().GetCount() > 0
+        self.dv.Show(has_rows)
+        self.empty_state_panel.Show(not has_rows)
+        if not has_rows:
+            if self.current_data_array is None:
+                self.empty_state_label.SetLabel(
+                    "No BOM loaded.\nGenerate a project BOM or open a BOM CSV."
+                )
+            else:
+                self.empty_state_label.SetLabel("This BOM contains no components.")
+        self.bom_table_panel.Layout()
 
     def _set_mouser_busy(self, busy: bool):
         self._mouser_busy = busy
@@ -4429,6 +4525,7 @@ class MouserAutoOrderTab(wx.Panel):
             else:
                 self.log(f"[OK] Loaded {len(refs)} BOM rows.")
             self._update_master_mouser_state()
+            self._update_empty_state()
         except Exception as e:
             self.log(f"[ERROR] Failed to apply BOM data: {e}")
 
@@ -4455,6 +4552,7 @@ class MouserAutoOrderTab(wx.Panel):
             self._enforce_final_qty_selection(row)
             wx.CallAfter(self._update_extra_qty_style, row)
         self._update_master_mouser_state()
+        self._update_empty_state()
 
     def _get_group_by_field(self) -> str | None:
         value = self.choice_group.GetValue().strip() if self.choice_group else ""
