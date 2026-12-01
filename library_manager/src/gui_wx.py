@@ -1999,7 +1999,7 @@ class MainFrame(wx.Frame):
         panel.SetSizer(vbox)
         # Apply persisted log visibility
         cfg = load_config()
-        show_log = cfg.get(SHOW_LOG_KEY, True)
+        show_log = cfg.get(SHOW_LOG_KEY, False)
         self.chk_show_log.SetValue(show_log)
         self._apply_log_visibility(show_log, save_pref=False)
         self._apply_export_config(cfg)

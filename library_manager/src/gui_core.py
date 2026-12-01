@@ -114,7 +114,7 @@ def load_config() -> Dict[str, Any]:
             cfg = {}
     cfg.setdefault(RENAME_ASSETS_KEY, False)
     cfg.setdefault(USE_SYMBOLNAME_KEY, False)
-    cfg.setdefault(SHOW_LOG_KEY, True)
+    cfg.setdefault(SHOW_LOG_KEY, False)
     cfg.setdefault(AUTO_BORDER_KEY, True)
     cfg.setdefault(BORDER_MARGIN_KEY, 20)
     cfg.setdefault(RENDER_PRESET_KEY, 1)
