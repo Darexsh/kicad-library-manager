@@ -4190,8 +4190,12 @@ class MouserAutoOrderTab(wx.Panel):
         self.btn_open_bom.SetToolTip("Open a BOM CSV file to load parts from.")
         self.btn_submit = wx.Button(self, label="SUBMIT CART TO MOUSER")
         self.btn_submit.SetToolTip(
-            "Submit the current selection to Mouser shopping cart via API.\n\n"
-            "Make sure that your API key is set in the environment variables and account details contains your address to show EUR currency in Logger."
+            "Submit the selected parts to Mouser. Requires MOUSER_API_KEY in the environment available to KiCad.\n\n"
+            "Restart KiCad after setting the key. A Windows User variable is sufficient."
+        )
+        self.lbl_api_key_hint = wx.StaticText(
+            self,
+            label="Cart submission requires MOUSER_API_KEY in your environment. Restart KiCad after setting it.",
         )
         
         # Set button icons
@@ -4285,6 +4289,7 @@ class MouserAutoOrderTab(wx.Panel):
         actions_row.Add(self.btn_open_bom, 0, wx.RIGHT, 8)
         actions_row.Add(self.btn_submit, 0)
         actions_box.Add(actions_row, 0, wx.ALL, 6)
+        actions_box.Add(self.lbl_api_key_hint, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
         _tint_actions_box(actions_box, wx.Colour(238, 250, 246))
         s.Add(actions_box, 0, wx.EXPAND | wx.TOP, 6)
 
@@ -4925,6 +4930,20 @@ class MouserAutoOrderTab(wx.Panel):
 
     def on_submit_order(self, evt):
         """Submit selected BOM items to Mouser cart using a background process."""
+        api_key_name = self.mouser.ENVIRONMENT_VARIABLE_API_KEY_NAME
+        if not os.environ.get(api_key_name, "").strip():
+            wx.MessageBox(
+                f"{api_key_name} is not set.\n\n"
+                "Set it as an environment variable available to KiCad, then close and reopen KiCad.\n"
+                "On Windows, a User variable is sufficient; it does not need to be System-wide.\n\n"
+                "You can still generate or load BOMs without the API key.",
+                "Mouser API key required",
+                wx.OK | wx.ICON_WARNING,
+                self,
+            )
+            self.log(f"[WARN] {api_key_name} is not set. Cart submission was not started.")
+            return
+
         if not self.current_data_array:
             self.log("[WARN] No BOM loaded.")
             return
