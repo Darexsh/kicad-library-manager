@@ -34,6 +34,18 @@ One focused GUI for importing parts, maintaining design rules, preparing exports
 4. Export selected symbols when needed, or use **PURGE / DELETE** to remove imported parts.
 5. In **DRC Manager**, either apply the layer-count template or edit the project's rules directly. Applying a template replaces the active rules file.
 
+## Configure Mouser Auto Order
+
+Submitting a cart reads the API key from `MOUSER_API_KEY`. Generating or loading a BOM does not require the key.
+
+On Windows, add `MOUSER_API_KEY` as a **User** environment variable:
+
+1. Search the Start menu for **Edit environment variables for your account**.
+2. Under **User variables**, choose **New**. Set the variable name to `MOUSER_API_KEY` and its value to your Mouser API key.
+3. Close and reopen KiCad so it receives the updated environment.
+
+A machine-wide System variable is not required. Keep the key out of source files and commits.
+
 ## Installation
 
 ### Use the Plugin and Content Manager

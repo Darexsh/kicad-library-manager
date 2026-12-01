@@ -62,6 +62,7 @@ class MouserAPIRequest:
         api_key = os.getenv(ENVIRONMENT_VARIABLE_API_KEY_NAME)
         if not api_key:
             raise ValueError("Environment variable MOUSER_API_KEY not set!")
+        self.log_url = f"{BASE_URL}{url}"
         self.url = f"{BASE_URL}{url}?apiKey={api_key}"
         self.body = body or {}
         self.response = None
@@ -69,7 +70,7 @@ class MouserAPIRequest:
     def run(self):
         """Execute the API request and print log messages."""
         print(f"\n-- API Request ({self.method}) {self.operation} --\n")
-        print(f"{ICON_INFO}  URL: {self.url}\n")
+        print(f"{ICON_INFO}  Endpoint: {self.log_url}\n")
 
         try:
             if self.method == "GET":
@@ -94,7 +95,8 @@ class MouserAPIRequest:
             return self._is_success()
         
         except requests.RequestException as e:
-            print(f"{ICON_FAIL}  API ERROR: {e}")
+            safe_error = str(e).replace(self.url, self.log_url)
+            print(f"{ICON_FAIL}  API ERROR: {safe_error}")
             return False
 
     def get_response(self):
