@@ -30,6 +30,7 @@ try:
     from .library_manager import (
         INPUT_ZIP_FOLDER,
         PROJECT_FOOTPRINT_LIB,
+        PROJECT_DIR,
         PROJECT_SYMBOL_LIB,
         export_symbols,
         get_existing_main_symbols,
@@ -42,6 +43,7 @@ except ImportError:
         from library_manager import (
             INPUT_ZIP_FOLDER,
             PROJECT_FOOTPRINT_LIB,
+            PROJECT_DIR,
             PROJECT_SYMBOL_LIB,
             export_symbols,
             get_existing_main_symbols,
@@ -50,6 +52,7 @@ except ImportError:
         )
     except ImportError:  # pragma: no cover - fallback for isolated editing
         INPUT_ZIP_FOLDER = Path.cwd() / "klm_data" / "library_input"
+        PROJECT_DIR = Path.cwd()
         PROJECT_SYMBOL_LIB = (Path.cwd() / ".." / "data" / "symbols" / "ProjectSymbols.kicad_sym").resolve()
         PROJECT_FOOTPRINT_LIB = (Path.cwd() / ".." / "data" / "footprints" / "ProjectFootprints.pretty").resolve()
 
@@ -383,10 +386,33 @@ def export_symbols_with_checks(selected_symbols: List[str]) -> Tuple[bool, List[
 # =========================
 # DRC updater
 # =========================
+def get_project_drc_rules_path() -> Path:
+    """Return the active project's DRC rules file, or its expected path."""
+    project_dir = Path(PROJECT_DIR).resolve()
+    project_files = sorted(project_dir.glob("*.kicad_pro"))
+
+    if project_files:
+        named_rules = project_files[0].with_suffix(".kicad_dru")
+        if named_rules.exists():
+            return named_rules
+
+    fallback = project_dir / "Project.kicad_dru"
+    if fallback.exists():
+        return fallback
+
+    existing_rules = sorted(project_dir.glob("*.kicad_dru"))
+    if existing_rules:
+        return existing_rules[0]
+
+    if project_files:
+        return project_files[0].with_suffix(".kicad_dru")
+    return fallback
+
+
 def update_drc_rules() -> bool:
     """
     Auto-select correct .kicad_dru template based on copper layer count
-    and copy it to Project.kicad_dru.
+    and copy it to the active project's DRC rules file.
     """
     try:
         cwd = Path.cwd()
@@ -417,14 +443,7 @@ def update_drc_rules() -> bool:
             logger.error(f"[ERROR] No template found for {layer_count} layers.")
             return False
 
-        dst = None
-        for parent in [cwd] + list(cwd.parents):
-            hits = list(parent.glob("Project.kicad_dru"))
-            if hits:
-                dst = hits[0]
-                break
-        if not dst:
-            dst = Path.cwd() / "Project.kicad_dru"
+        dst = get_project_drc_rules_path()
 
         shutil.copyfile(src, dst)
         logger.info(f"Applied {src.name} -> {dst.name}")

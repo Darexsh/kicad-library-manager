@@ -58,7 +58,7 @@ wxPython-based GUI and CLI for importing, purging, and exporting component ZIPs 
 3. Pick ZIPs to import and press **PROCESS / IMPORT**.
 3. Use **PURGE / DELETE** to remove a part before re-importing.
 4. Switch to **Export Project Symbols** to export selected symbols into ZIPs.
-5. DRC tab applies the correct `.kicad_dru` template based on PCB layer count.
+5. DRC Manager can apply the correct `.kicad_dru` template based on PCB layer count or edit the active project's rules file directly. Applying a template replaces existing custom rules.
 
 ---
 

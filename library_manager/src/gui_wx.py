@@ -29,6 +29,7 @@ try:
         LAYER_EXPORT_MODE_KEY,
         LAYER_EXPORT_FRAME_KEY,
         export_symbols_with_checks,
+        get_project_drc_rules_path,
         list_project_symbols,
         load_config,
         open_folder_in_explorer,
@@ -55,6 +56,7 @@ except ImportError:
         LAYER_EXPORT_FRAME_KEY,
         LAYER_EXPORT_PDF_SINGLE_KEY,
         export_symbols_with_checks,
+        get_project_drc_rules_path,
         list_project_symbols,
         load_config,
         open_folder_in_explorer,
@@ -1479,12 +1481,15 @@ class MainFrame(wx.Frame):
         self.drc_vbox = wx.BoxSizer(wx.VERTICAL)
         self.btn_drc = wx.Button(self.tab_drc, label="UPDATE DRC RULES")
         self.btn_drc.SetMinSize((-1, 32))
-        _set_bold_labels(self.btn_drc)
+        self.btn_drc_edit = wx.Button(self.tab_drc, label="EDIT PROJECT RULES")
+        self.btn_drc_edit.SetMinSize((-1, 32))
+        _set_bold_labels(self.btn_drc, self.btn_drc_edit)
         self.drc_vbox.Add(wx.StaticText(self.tab_drc, label="Auto-Apply DRC Rules Based on PCB Layer Count:"), 0, wx.BOTTOM, 5)
         drc_actions_box = wx.StaticBoxSizer(wx.VERTICAL, self.tab_drc, "Actions")
         drc_auto_box = wx.StaticBoxSizer(wx.VERTICAL, self.tab_drc, "DRC Rules")
         h_drc_actions = wx.BoxSizer(wx.HORIZONTAL)
         h_drc_actions.Add(self.btn_drc, 0, wx.RIGHT, 8)
+        h_drc_actions.Add(self.btn_drc_edit, 0, wx.RIGHT, 8)
         self.lbl_drc_feedback = wx.StaticText(self.tab_drc, label="")
         self.lbl_drc_feedback.SetMinSize((24, -1))
         feedback_font = self.lbl_drc_feedback.GetFont()
@@ -1495,6 +1500,15 @@ class MainFrame(wx.Frame):
         self.lbl_drc_layer_info.SetMinSize((220, -1))
         drc_auto_box.Add(h_drc_actions, 0, wx.ALL, 6)
         drc_auto_box.Add(self.lbl_drc_layer_info, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
+        drc_auto_box.Add(
+            wx.StaticText(
+                self.tab_drc,
+                label="Edit changes the active project's .kicad_dru file. Updating replaces it with a layer-count template.",
+            ),
+            0,
+            wx.LEFT | wx.RIGHT | wx.BOTTOM,
+            6,
+        )
         drc_actions_box.Add(drc_auto_box, 0, wx.EXPAND | wx.ALL, 6)
         _tint_actions_box(drc_actions_box, actions_tint)
         self.drc_vbox.Add(drc_actions_box, 0, wx.EXPAND | wx.BOTTOM, 5)
@@ -1882,6 +1896,7 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_BUTTON, self.on_process, self.btn_process)
         self.Bind(wx.EVT_BUTTON, self.on_purge, self.btn_purge)
         self.Bind(wx.EVT_BUTTON, self.on_drc_update, self.btn_drc)
+        self.Bind(wx.EVT_BUTTON, self.on_drc_edit, self.btn_drc_edit)
         self.Bind(wx.EVT_BUTTON, self.on_refresh_zips, self.btn_refresh_zips)
         self.Bind(wx.EVT_CHECKBOX, self.on_master_zip_toggle, self.chk_master_zip)
         self.notebook.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self.on_tab_changed)
@@ -2693,6 +2708,7 @@ class MainFrame(wx.Frame):
         self._drc_busy = busy
         try:
             self.btn_drc.Enable(not busy)
+            self.btn_drc_edit.Enable(not busy)
         except Exception:
             pass
         if busy:
@@ -2926,8 +2942,129 @@ class MainFrame(wx.Frame):
         open_output_folder()
 
     def on_drc_update(self, event):
+        rules_path = get_project_drc_rules_path()
+        if rules_path.exists():
+            result = wx.MessageBox(
+                f"Replace the current DRC rules file?\n\n{rules_path}\n\nAny custom edits in this file will be overwritten by the layer-count template.",
+                "Replace Project DRC Rules?",
+                wx.YES_NO | wx.ICON_WARNING,
+                self,
+            )
+            if result != wx.YES:
+                return
         self._start_drc_update()
 
+    def on_drc_edit(self, event):
+        rules_path = get_project_drc_rules_path()
+        if not rules_path.is_file():
+            wx.MessageBox(
+                "This project does not have a DRC rules file yet. Use UPDATE DRC RULES to create one, then edit it here.",
+                "DRC Rules Not Found",
+                wx.OK | wx.ICON_INFORMATION,
+                self,
+            )
+            return
+
+        try:
+            original_text = rules_path.read_text(encoding="utf-8-sig")
+        except Exception as exc:
+            wx.MessageBox(
+                f"Could not read the project DRC rules file:\n{exc}",
+                "DRC Rules Error",
+                wx.OK | wx.ICON_ERROR,
+                self,
+            )
+            return
+
+        dialog = wx.Dialog(
+            self,
+            title="Edit Project DRC Rules",
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+        )
+        layout = wx.BoxSizer(wx.VERTICAL)
+        file_label = wx.StaticText(dialog, label=f"File: {rules_path}")
+        file_label.Wrap(880)
+        layout.Add(file_label, 0, wx.EXPAND | wx.ALL, 8)
+
+        editor = wx.TextCtrl(
+            dialog,
+            value=original_text,
+            style=wx.TE_MULTILINE | wx.HSCROLL | wx.TE_DONTWRAP,
+        )
+        editor.SetFont(
+            wx.Font(
+                10,
+                wx.FONTFAMILY_TELETYPE,
+                wx.FONTSTYLE_NORMAL,
+                wx.FONTWEIGHT_NORMAL,
+            )
+        )
+        layout.Add(editor, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
+
+        note = wx.StaticText(
+            dialog,
+            label="Save writes directly to this project's .kicad_dru file. UPDATE DRC RULES will replace these edits with a template.",
+        )
+        note.Wrap(880)
+        layout.Add(note, 0, wx.EXPAND | wx.ALL, 8)
+
+        buttons = wx.BoxSizer(wx.HORIZONTAL)
+        buttons.AddStretchSpacer(1)
+        save_button = wx.Button(dialog, label="Save")
+        cancel_button = wx.Button(dialog, id=wx.ID_CANCEL, label="Cancel")
+        buttons.Add(save_button, 0, wx.RIGHT, 8)
+        buttons.Add(cancel_button, 0)
+        layout.Add(buttons, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+        dialog.SetSizer(layout)
+        dialog.SetSize((920, 720))
+        dialog.CentreOnParent()
+
+        def save_rules() -> bool:
+            try:
+                rules_path.write_text(editor.GetValue(), encoding="utf-8")
+            except Exception as exc:
+                wx.MessageBox(
+                    f"Could not save the project DRC rules file:\n{exc}",
+                    "DRC Rules Error",
+                    wx.OK | wx.ICON_ERROR,
+                    dialog,
+                )
+                return False
+            self.append_log(f"[OK] Saved project DRC rules: {rules_path.name}")
+            return True
+
+        def confirm_close() -> bool:
+            if editor.GetValue() == original_text:
+                return True
+            result = wx.MessageBox(
+                "Save your DRC rule changes before closing?",
+                "Unsaved DRC Changes",
+                wx.YES_NO | wx.CANCEL | wx.ICON_QUESTION,
+                dialog,
+            )
+            if result == wx.YES:
+                return save_rules()
+            return result == wx.NO
+
+        def on_save(event):
+            if save_rules():
+                dialog.EndModal(wx.ID_OK)
+
+        def on_cancel(event):
+            if confirm_close():
+                dialog.EndModal(wx.ID_CANCEL)
+
+        def on_dialog_close(event):
+            if confirm_close():
+                event.Skip()
+            else:
+                event.Veto()
+
+        save_button.Bind(wx.EVT_BUTTON, on_save)
+        cancel_button.Bind(wx.EVT_BUTTON, on_cancel)
+        dialog.Bind(wx.EVT_CLOSE, on_dialog_close)
+        dialog.ShowModal()
+        dialog.Destroy()
 
     def on_tab_changed(self, event):
         """Automatically refresh the correct list when switching tabs."""
