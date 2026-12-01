@@ -1486,9 +1486,16 @@ class MainFrame(wx.Frame):
         self.btn_drc_edit.SetMinSize((-1, 32))
         set_button_icon(self.btn_drc_edit, wx.ART_FILE_OPEN)
         _set_bold_labels(self.btn_drc, self.btn_drc_edit)
-        self.drc_vbox.Add(wx.StaticText(self.tab_drc, label="Auto-Apply DRC Rules Based on PCB Layer Count:"), 0, wx.BOTTOM, 5)
-        drc_actions_box = wx.StaticBoxSizer(wx.VERTICAL, self.tab_drc, "Actions")
-        drc_auto_box = wx.StaticBoxSizer(wx.VERTICAL, self.tab_drc, "DRC Rules")
+        self.drc_vbox.Add(
+            wx.StaticText(
+                self.tab_drc,
+                label="Manage the active project's DRC rules or apply a layer-count template.",
+            ),
+            0,
+            wx.LEFT | wx.RIGHT | wx.BOTTOM,
+            8,
+        )
+        drc_rules_box = wx.StaticBoxSizer(wx.VERTICAL, self.tab_drc, "Project DRC Rules")
         h_drc_actions = wx.BoxSizer(wx.HORIZONTAL)
         h_drc_actions.Add(self.btn_drc, 0, wx.RIGHT, 8)
         h_drc_actions.Add(self.btn_drc_edit, 0, wx.RIGHT, 8)
@@ -1500,20 +1507,25 @@ class MainFrame(wx.Frame):
         self.lbl_drc_layer_info = wx.StaticText(self.tab_drc, label="")
         self.lbl_drc_layer_info.SetForegroundColour(wx.Colour(0, 150, 0))
         self.lbl_drc_layer_info.SetMinSize((220, -1))
-        drc_auto_box.Add(h_drc_actions, 0, wx.ALL, 6)
-        drc_auto_box.Add(self.lbl_drc_layer_info, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
-        drc_auto_box.Add(
+        self.lbl_drc_rules_path = wx.StaticText(
+            self.tab_drc,
+            label=f"Rules file: {get_project_drc_rules_path()}",
+        )
+        self.lbl_drc_rules_path.Wrap(1020)
+        drc_rules_box.Add(h_drc_actions, 0, wx.ALL, 8)
+        drc_rules_box.Add(self.lbl_drc_layer_info, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+        drc_rules_box.Add(self.lbl_drc_rules_path, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+        drc_rules_box.Add(
             wx.StaticText(
                 self.tab_drc,
                 label="Edit changes the active project's .kicad_dru file. Updating replaces it with a layer-count template.",
             ),
             0,
             wx.LEFT | wx.RIGHT | wx.BOTTOM,
-            6,
+            8,
         )
-        drc_actions_box.Add(drc_auto_box, 0, wx.EXPAND | wx.ALL, 6)
-        _tint_actions_box(drc_actions_box, actions_tint)
-        self.drc_vbox.Add(drc_actions_box, 0, wx.EXPAND | wx.BOTTOM, 5)
+        _tint_actions_box(drc_rules_box, actions_tint)
+        self.drc_vbox.Add(drc_rules_box, 0, wx.EXPAND)
         self.tab_drc.SetSizer(self.drc_vbox)
 
         # --- Generate Images from PCB tab content ---
