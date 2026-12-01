@@ -1746,7 +1746,8 @@ class MainFrame(wx.Frame):
         self.lbl_crop_help.SetForegroundColour(wx.Colour(200, 80, 20))
         self.board_vbox.Add(self.lbl_crop_help, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
-        self.board_hbox = wx.BoxSizer(wx.HORIZONTAL)
+        # GridSizer gives both previews identical cell widths even after DPI relayouts.
+        self.board_hbox = wx.GridSizer(rows=1, cols=2, vgap=0, hgap=0)
         self.board_image_panel_top = BoardPreviewPanel(
             self.tab_board_images,
             on_crop_change=self._set_crop,
@@ -1778,8 +1779,8 @@ class MainFrame(wx.Frame):
         self.board_image_panel_top.Bind(wx.EVT_SIZE, self.on_board_image_resize)
         self.board_image_panel_bottom.Bind(wx.EVT_SIZE, self.on_board_image_resize)
 
-        self.board_hbox.Add(self.board_image_panel_top, 1, wx.EXPAND | wx.ALL, 8)
-        self.board_hbox.Add(self.board_image_panel_bottom, 1, wx.EXPAND | wx.ALL, 8)
+        self.board_hbox.Add(self.board_image_panel_top, 0, wx.EXPAND | wx.ALL, 8)
+        self.board_hbox.Add(self.board_image_panel_bottom, 0, wx.EXPAND | wx.ALL, 8)
         self.board_vbox.Add(self.board_hbox, 1, wx.EXPAND)
         self.board_actions_box = wx.StaticBoxSizer(wx.VERTICAL, self.tab_board_images, "Actions")
         self.board_actions = wx.BoxSizer(wx.HORIZONTAL)
