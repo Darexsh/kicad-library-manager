@@ -988,6 +988,7 @@ class BoardPreviewPanel(wx.Panel):
         self._bmp = None
         self._scaled = None
         self._last_size = wx.Size(0, 0)
+        self._active = False
         self._crop = (0, 100, 0, 100)  # x0, x1, y0, y1 (percent)
         self._image_rect = None  # wx.Rect of scaled bitmap in panel coords
         self._drag_mode = None  # "move" or edges like "l","r","t","b","lt","rb",...
@@ -1001,6 +1002,8 @@ class BoardPreviewPanel(wx.Panel):
         self._loading_progress = None
         self.Bind(wx.EVT_PAINT, self._on_paint)
         self.Bind(wx.EVT_SIZE, self._on_resize)
+        if hasattr(wx, "EVT_DPI_CHANGED"):
+            self.Bind(wx.EVT_DPI_CHANGED, self._on_dpi_changed)
         self.Bind(wx.EVT_LEFT_DOWN, self._on_left_down)
         self.Bind(wx.EVT_LEFT_UP, self._on_left_up)
         self.Bind(wx.EVT_MOTION, self._on_mouse_move)
@@ -1013,6 +1016,10 @@ class BoardPreviewPanel(wx.Panel):
 
     def set_crop(self, crop: tuple[int, int, int, int]):
         self._crop = crop
+        self.Refresh()
+
+    def set_active(self, active: bool):
+        self._active = bool(active)
         self.Refresh()
 
     def get_crop(self) -> tuple[int, int, int, int]:
@@ -1031,6 +1038,12 @@ class BoardPreviewPanel(wx.Panel):
     def _on_resize(self, event):
         event.Skip()
         self._scaled = None
+        self.Refresh()
+
+    def _on_dpi_changed(self, event):
+        self._scaled = None
+        self._last_size = wx.Size(0, 0)
+        event.Skip()
         self.Refresh()
 
     def _get_scaled_bitmap(self) -> wx.Bitmap | None:
@@ -1104,6 +1117,22 @@ class BoardPreviewPanel(wx.Panel):
                 target.SetBrush(wx.Brush(wx.Colour(80, 200, 120, 200)))
                 target.SetPen(wx.TRANSPARENT_PEN)
                 target.DrawRectangle(x, y, fill_w, bar_h)
+
+        panel_size = self.GetClientSize()
+        target = gdc if gdc else dc
+        target.SetBrush(wx.TRANSPARENT_BRUSH)
+        target.SetPen(
+            wx.Pen(
+                wx.Colour(75, 150, 230) if self._active else wx.Colour(110, 110, 110),
+                2 if self._active else 1,
+            )
+        )
+        target.DrawRectangle(
+            1,
+            1,
+            max(panel_size.width - 3, 1),
+            max(panel_size.height - 3, 1),
+        )
 
     def _on_left_down(self, event):
         if not self._image_rect:
@@ -1268,6 +1297,8 @@ class MainFrame(wx.Frame):
         self.Centre()
         self.Show()
         self.Bind(wx.EVT_SIZE, self._enforce_fixed_size)
+        if hasattr(wx, "EVT_DPI_CHANGED"):
+            self.Bind(wx.EVT_DPI_CHANGED, self._on_dpi_changed)
         wx.CallAfter(self._lock_window_size)
 
         # Kick off background load so the frame appears immediately
@@ -1292,6 +1323,33 @@ class MainFrame(wx.Frame):
             finally:
                 self._locking_size = False
         event.Skip()
+
+    def _on_dpi_changed(self, event):
+        """Keep the fixed window size in sync with the current monitor DPI."""
+        if self._locked_size:
+            try:
+                new_size = event.Scale(self._locked_size)
+                if new_size.width > 0 and new_size.height > 0:
+                    self._locked_size = new_size
+                    self.SetMinSize(new_size)
+                    self.SetMaxSize(new_size)
+            except Exception as exc:
+                logger.debug(f"Could not scale the locked window size for DPI change: {exc}")
+        event.Skip()
+        wx.CallAfter(self._refresh_after_dpi_change)
+
+    def _refresh_after_dpi_change(self):
+        """Relayout board previews after wx applies the new monitor scale."""
+        try:
+            self.panel.Layout()
+            self.board_vbox.Layout()
+            self.board_hbox.Layout()
+            self._position_image_label(self.board_image_label_top, self.board_image_panel_top)
+            self._position_image_label(self.board_image_label_bottom, self.board_image_panel_bottom)
+            self.board_image_panel_top.Refresh()
+            self.board_image_panel_bottom.Refresh()
+        except Exception as exc:
+            logger.debug(f"Could not relayout board previews after DPI change: {exc}")
 
     def _post_init_load(self):
         """Load config and initial data without blocking the UI thread."""
@@ -3339,16 +3397,11 @@ class MainFrame(wx.Frame):
 
     def _set_active_preview(self, side: str):
         self.active_side = side
-        active_color = wx.Colour(230, 240, 255)
-        inactive_color = self.tab_board_images.GetBackgroundColour()
-        if side == "top":
-            self.board_image_panel_top.SetBackgroundColour(active_color)
-            self.board_image_panel_bottom.SetBackgroundColour(inactive_color)
-        else:
-            self.board_image_panel_top.SetBackgroundColour(inactive_color)
-            self.board_image_panel_bottom.SetBackgroundColour(active_color)
-        self.board_image_panel_top.Refresh()
-        self.board_image_panel_bottom.Refresh()
+        background = self.tab_board_images.GetBackgroundColour()
+        self.board_image_panel_top.SetBackgroundColour(background)
+        self.board_image_panel_bottom.SetBackgroundColour(background)
+        self.board_image_panel_top.set_active(side == "top")
+        self.board_image_panel_bottom.set_active(side == "bottom")
 
     def _set_render_preset(self, width: int, height: int):
         self.txt_render_w.SetValue(str(width))
