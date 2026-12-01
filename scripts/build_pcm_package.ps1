@@ -1,22 +1,27 @@
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$guiCore = Join-Path $repoRoot "library_manager\\src\\gui_core.py"
+$sourceDir = Join-Path (Join-Path $repoRoot "library_manager") "src"
+$settingsFile = Join-Path (Join-Path $sourceDir "gui_services") "settings.py"
 $version = $null
-if (Test-Path $guiCore) {
-    $text = Get-Content -Raw -Path $guiCore
+if (Test-Path $settingsFile) {
+    $text = Get-Content -Raw -Path $settingsFile
     $match = [regex]::Match($text, 'APP_VERSION\s*=\s*\"v?([0-9\.]+)\"')
     if ($match.Success) {
         $version = $match.Groups[1].Value
     }
 }
 if (-not $version) {
-    throw "APP_VERSION not found in $guiCore"
+    throw "APP_VERSION not found in $settingsFile"
 }
 $packageName = "kicad-library-manager-$version"
 $distDir = Join-Path $repoRoot "dist"
 $stageDir = Join-Path $distDir $packageName
 $zipPath = Join-Path $distDir "$packageName.zip"
+
+if (!(Test-Path $distDir)) {
+    New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+}
 
 if (Test-Path $stageDir) {
     Remove-Item -Recurse -Force $stageDir
@@ -32,14 +37,10 @@ if (Test-Path $resourcesPath) {
 }
 
 $pluginPkg = Join-Path $stageDir "plugins"
-Copy-Item -Recurse -Force (Join-Path $repoRoot "library_manager\\src\\*") $pluginPkg
+Copy-Item -Recurse -Force (Join-Path $sourceDir "*") $pluginPkg
 $druTemplates = Join-Path $repoRoot "library_manager\\dru_templates"
 if (Test-Path $druTemplates) {
     Copy-Item -Recurse -Force $druTemplates (Join-Path $pluginPkg "dru_templates")
-}
-
-if (!(Test-Path $distDir)) {
-    New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 }
 
 if (Test-Path $zipPath) {
