@@ -1,6 +1,6 @@
 ﻿# KiCad Library Manager (wxPython)
 
-wxPython-based GUI and CLI for importing, purging, and exporting component ZIPs into this KiCad template.
+wxPython-based GUI for importing, purging, and exporting component ZIPs into this KiCad template.
 
 ---
 
@@ -15,7 +15,7 @@ wxPython-based GUI and CLI for importing, purging, and exporting component ZIPs 
 * Generate top/bottom board images via `kicad-cli` with crop frame + presets
 * Save board previews to `klm_data/Docs/img`
 * BOM generation (via `kicad-cli`), BOM parsing, and Mouser Auto Order workflow
-* GUI-first (`library_manager/src/gui_wx.py`) with a companion CLI (`library_manager/src/cli_main.py`)
+* GUI application: `library_manager/src/gui_wx.py`
 
 ---
 
@@ -44,13 +44,6 @@ wxPython-based GUI and CLI for importing, purging, and exporting component ZIPs 
   pip install -r library_manager/src/requirements.txt
   python library_manager/src/gui_wx.py
   ```
-* Or run the CLI:
-  ```bash
-  python library_manager/src/cli_main.py process path\\to\\part.zip --use-symbol-name
-  python library_manager/src/cli_main.py purge path\\to\\part.zip
-  python library_manager/src/cli_main.py export --symbols U1 U2
-  ```
-
 ### Workflow
 
 1. Open a board in the PCB Editor and launch the plugin.

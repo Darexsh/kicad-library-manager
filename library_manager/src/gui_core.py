@@ -232,7 +232,7 @@ def scan_zip_folder(folder: Path) -> List[Dict[str, Any]]:
 
 
 # =========================
-# CLI call (process/purge)
+# Process and purge helpers
 # =========================
 def process_archives(
     paths: List[Path], *, is_purge: bool, rename_assets: bool, use_symbol_name: bool

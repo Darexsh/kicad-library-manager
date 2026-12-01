@@ -5,8 +5,8 @@
       "name": "KiCad Library Manager",
       "identifier": "com.github.ihysol.kicad-library-manager",
       "type": "plugin",
-      "description": "GUI/CLI tool to import, purge, and export component ZIPs into a KiCad template.",
-      "description_full": "wxPython-based GUI and CLI for importing, purging, and exporting component ZIPs into a KiCad template. Includes DRC template updates, board image rendering, and Mouser BOM ordering tools.",
+      "description": "GUI tool to import, purge, and export component ZIPs into a KiCad template.",
+      "description_full": "wxPython-based GUI for importing, purging, and exporting component ZIPs into a KiCad template. Includes DRC template updates, board image rendering, and Mouser BOM ordering tools.",
       "author": {
         "name": "Ihysol",
         "contact": {
