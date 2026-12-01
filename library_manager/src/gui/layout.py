@@ -17,6 +17,7 @@ from .runtime import (
     wx,
 )
 from .board_preview import BoardPreviewPanel
+from .easyeda_tab import EasyedaImportTab
 from .mouser_tab import MouserAutoOrderTab
 
 
@@ -65,10 +66,12 @@ class MainFrameLayoutMixin:
         self.tab_drc = wx.Panel(self.notebook)
         self.tab_board = wx.Panel(self.notebook)
         self.tab_mouser = MouserAutoOrderTab(self.notebook, log_callback=self.append_log)
+        self.tab_easyeda = EasyedaImportTab(self.notebook, log_callback=self.append_log)
         self.notebook.AddPage(self.tab_zip, "Import ZIP Archives")
         self.notebook.AddPage(self.tab_symbol, "Export Project Symbols")
         self.notebook.AddPage(self.tab_drc, "DRC Manager")
         self.notebook.AddPage(self.tab_board, "PCB Exports")
+        self.notebook.AddPage(self.tab_easyeda, "EasyEDA")
         self.notebook.AddPage(self.tab_mouser, "Mouser Auto Order")
         vbox.Add(self.notebook, 1, wx.EXPAND | wx.ALL, 8)
 

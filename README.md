@@ -24,6 +24,7 @@ One focused GUI for importing parts, maintaining design rules, preparing exports
 | **Export Project Symbols** | Select project symbols and create ZIP packages with linked footprint and 3D model validation. |
 | **DRC Manager** | Apply a rules template based on the board's copper layer count, or edit the active `.kicad_dru` file directly. |
 | **PCB Exports** | Export schematics and selected PCB layers as PDF or SVG, and create framed top/bottom board previews with KiCad's `kicad-cli`. |
+| **EasyEDA** | Download selected symbols, footprints, and 3D models by LCSC part number into the configured project libraries. |
 | **Mouser Auto Order** | Generate and parse BOMs, then continue the ordering workflow with Mouser. |
 
 ### A practical component workflow
@@ -33,6 +34,10 @@ One focused GUI for importing parts, maintaining design rules, preparing exports
 3. Review the archive checks, then select **PROCESS / IMPORT**.
 4. Export selected symbols when needed, or use **PURGE / DELETE** to remove imported parts.
 5. In **DRC Manager**, either apply the layer-count template or edit the project's rules directly. Applying a template replaces the active rules file.
+
+### Import components from EasyEDA
+
+Open the **EasyEDA** tab and enter one or more LCSC part numbers, such as `C2040`. Choose which symbol, footprint, and 3D model assets to download, then select **DOWNLOAD TO PROJECT**. An internet connection is required. Existing assets are kept unless **Overwrite existing assets** is selected.
 
 ## Configure Mouser Auto Order
 

@@ -540,6 +540,8 @@ class MainFrameEventsMixin:
 
         elif "mouser" in tab_label.lower():
             self.append_log("[INFO] Mouser Auto Order ready.")
+        elif "easyeda" in tab_label.lower():
+            self.append_log("[INFO] EasyEDA component import ready.")
         event.Skip()
 
     def on_board_tab_changed(self, event):
