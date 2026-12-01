@@ -647,6 +647,20 @@ class MainFrameLayoutMixin:
         self.btn_author.SetBackgroundColour(panel.GetBackgroundColour())
         self.btn_author.SetCursor(wx.Cursor(wx.CURSOR_HAND))
         footer_box.Add(self.btn_author, 0, wx.RIGHT | wx.ALIGN_CENTER_VERTICAL, 10)
+        self.btn_contributor = wx.Button(
+            panel,
+            label="Contributions: Darexsh by Daniel Sichler",
+            style=wx.BU_EXACTFIT,
+        )
+        self.btn_contributor.SetForegroundColour(wx.Colour(50, 50, 255))
+        self.btn_contributor.SetBackgroundColour(panel.GetBackgroundColour())
+        self.btn_contributor.SetCursor(wx.Cursor(wx.CURSOR_HAND))
+        footer_box.Add(
+            self.btn_contributor,
+            0,
+            wx.RIGHT | wx.ALIGN_CENTER_VERTICAL,
+            10,
+        )
         self.btn_issues = wx.Button(panel, label="Report Bug / Suggest Feature", style=wx.BU_EXACTFIT)
         self.btn_issues.SetForegroundColour(wx.Colour(50, 50, 255))
         self.btn_issues.SetBackgroundColour(panel.GetBackgroundColour())
@@ -670,6 +684,11 @@ class MainFrameLayoutMixin:
     def _bind_events(self):
         # --- Bind events ---
         self.Bind(wx.EVT_BUTTON, lambda e: self.open_url("https://github.com/Ihysol"), self.btn_author)
+        self.Bind(
+            wx.EVT_BUTTON,
+            lambda e: self.open_url("https://github.com/Darexsh"),
+            self.btn_contributor,
+        )
         self.Bind(wx.EVT_BUTTON, lambda e: self.open_url("https://github.com/Ihysol/kicad-template"), self.btn_issues)
         self.Bind(wx.EVT_BUTTON, self.on_open_project, self.btn_open_project)
         self.Bind(wx.EVT_BUTTON, self.on_refresh_symbols, self.btn_refresh_symbols)

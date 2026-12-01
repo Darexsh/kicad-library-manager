@@ -20,6 +20,7 @@ from .runtime import (
     open_output_folder,
     os,
     save_config,
+    show_message,
     shutil,
     subprocess,
     sys,
@@ -98,16 +99,14 @@ class MainFrameEventsMixin:
             self.append_log("[WARN] No symbols selected for deletion.")
             return
 
-        dlg = wx.MessageDialog(
+        result = show_message(
             self,
             f"Delete {len(selected)} selected symbol(s) and their linked assets?",
             "Confirm Delete",
             wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING,
         )
-        if dlg.ShowModal() != wx.ID_YES:
-            dlg.Destroy()
+        if result != wx.ID_YES:
             return
-        dlg.Destroy()
         self._start_delete_symbols(selected)
 
     def on_zip_delete_clicked(self, event):
@@ -129,16 +128,14 @@ class MainFrameEventsMixin:
             return
         zip_path = Path(self.zip_rows[row].get("path", ""))
 
-        dlg = wx.MessageDialog(
+        result = show_message(
             self,
             f"Delete '{zip_path.name}' from the input folder?",
             "Confirm Delete",
             wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING,
         )
-        if dlg.ShowModal() != wx.ID_YES:
-            dlg.Destroy()
+        if result != wx.ID_YES:
             return
-        dlg.Destroy()
 
         try:
             zip_path.unlink(missing_ok=True)
@@ -396,35 +393,35 @@ class MainFrameEventsMixin:
     def on_drc_update(self, event):
         rules_path = get_project_drc_rules_path()
         if rules_path.exists():
-            result = wx.MessageBox(
+            result = show_message(
+                self,
                 f"Replace the current DRC rules file?\n\n{rules_path}\n\nAny custom edits in this file will be overwritten by the layer-count template.",
                 "Replace Project DRC Rules?",
                 wx.YES_NO | wx.ICON_WARNING,
-                self,
             )
-            if result != wx.YES:
+            if result != wx.ID_YES:
                 return
         self._start_drc_update()
 
     def on_drc_edit(self, event):
         rules_path = get_project_drc_rules_path()
         if not rules_path.is_file():
-            wx.MessageBox(
+            show_message(
+                self,
                 "This project does not have a DRC rules file yet. Use UPDATE DRC RULES to create one, then edit it here.",
                 "DRC Rules Not Found",
                 wx.OK | wx.ICON_INFORMATION,
-                self,
             )
             return
 
         try:
             original_text = rules_path.read_text(encoding="utf-8-sig")
         except Exception as exc:
-            wx.MessageBox(
+            show_message(
+                self,
                 f"Could not read the project DRC rules file:\n{exc}",
                 "DRC Rules Error",
                 wx.OK | wx.ICON_ERROR,
-                self,
             )
             return
 
@@ -475,11 +472,11 @@ class MainFrameEventsMixin:
             try:
                 rules_path.write_text(editor.GetValue(), encoding="utf-8")
             except Exception as exc:
-                wx.MessageBox(
+                show_message(
+                    dialog,
                     f"Could not save the project DRC rules file:\n{exc}",
                     "DRC Rules Error",
                     wx.OK | wx.ICON_ERROR,
-                    dialog,
                 )
                 return False
             self.append_log(f"[OK] Saved project DRC rules: {rules_path.name}")
@@ -488,15 +485,15 @@ class MainFrameEventsMixin:
         def confirm_close() -> bool:
             if editor.GetValue() == original_text:
                 return True
-            result = wx.MessageBox(
+            result = show_message(
+                dialog,
                 "Save your DRC rule changes before closing?",
                 "Unsaved DRC Changes",
                 wx.YES_NO | wx.CANCEL | wx.ICON_QUESTION,
-                dialog,
             )
-            if result == wx.YES:
+            if result == wx.ID_YES:
                 return save_rules()
-            return result == wx.NO
+            return result == wx.ID_NO
 
         def on_save(event):
             if save_rules():

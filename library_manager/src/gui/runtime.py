@@ -16,6 +16,7 @@ import wx.dataview as dv
 from sexpdata import Symbol, loads
 
 try:
+    from ..dialog_support import show_message
     from ..gui_core import (
         APP_VERSION,
         AUTO_BORDER_KEY,
@@ -41,6 +42,7 @@ try:
         update_drc_rules,
     )
 except ImportError:
+    from dialog_support import show_message
     from gui_core import (
         APP_VERSION,
         AUTO_BORDER_KEY,

@@ -107,4 +107,4 @@ The versioned ZIP is created in `dist/`. Install it through **Plugin and Content
 
 ## Credits
 
-- [Darexsh](https://github.com/Darexsh) — feature design and direction, GUI refinement, debugging, and testing.
+- [Darexsh by Daniel Sichler](https://github.com/Darexsh) — feature development and implementation, code refactoring, bug fixes, GUI and workflow improvements, documentation, and testing.

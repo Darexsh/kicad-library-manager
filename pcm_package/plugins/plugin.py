@@ -25,6 +25,7 @@ class KiCadLibraryManager(pcbnew.ActionPlugin):
         _ensure_vendor_path()
         try:
             import wx
+            from .dialog_support import show_message
         except Exception as exc:
             print(f"KiCad Library Manager: wxPython not available: {exc}")
             return
@@ -39,7 +40,8 @@ class KiCadLibraryManager(pcbnew.ActionPlugin):
                 project_dir = Path(board_path).resolve().parent
 
         if not project_dir:
-            wx.MessageBox(
+            show_message(
+                None,
                 "No PCB project is loaded. Open a board and try again.",
                 "KiCad Library Manager",
                 wx.OK | wx.ICON_ERROR,
@@ -67,7 +69,8 @@ class KiCadLibraryManager(pcbnew.ActionPlugin):
             else:
                 gui_wx.MainFrame()
         except Exception as exc:
-            wx.MessageBox(
+            show_message(
+                None,
                 f"Failed to start KiCad Library Manager:\n{exc}",
                 "KiCad Library Manager",
                 wx.OK | wx.ICON_ERROR,

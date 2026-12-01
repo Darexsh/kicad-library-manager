@@ -1,6 +1,6 @@
 """MouserData behavior for the Mouser tab."""
 
-from .runtime import dv, os, wx
+from .runtime import dv, os, show_message, wx
 
 
 class MouserDataMixin:
@@ -411,14 +411,14 @@ class MouserDataMixin:
         """Submit selected BOM items to Mouser cart using a background process."""
         api_key_name = self.mouser.ENVIRONMENT_VARIABLE_API_KEY_NAME
         if not os.environ.get(api_key_name, "").strip():
-            wx.MessageBox(
+            show_message(
+                self,
                 f"{api_key_name} is not set.\n\n"
                 "Set it as an environment variable available to KiCad, then close and reopen KiCad.\n"
                 "On Windows, a User variable is sufficient; it does not need to be System-wide.\n\n"
                 "You can still generate or load BOMs without the API key.",
                 "Mouser API key required",
                 wx.OK | wx.ICON_WARNING,
-                self,
             )
             self.log(f"[WARN] {api_key_name} is not set. Cart submission was not started.")
             return
