@@ -21,13 +21,16 @@ _LAYER_NAMES = {
     7: "F.Mask",
     8: "B.Mask",
     9: "F.CrtYd",
-    10: "B.CrtYd",
+    10: "Edge.Cuts",
     11: "*.Cu",
-    12: "F.Fab",
+    12: "Cmts.User",
     13: "F.Fab",
     14: "B.Fab",
     15: "Dwgs.User",
+    99: "F.CrtYd",
 }
+_SOLID_REGION_LAYERS = {3, 4, 13, 14, 99}
+_SOLID_REGION_TYPES = {"solid", "npth"}
 
 
 def _number(value, default: float = 0.0) -> float:
@@ -58,6 +61,14 @@ def _point(x, y, origin_x, origin_y, scale):
     return (
         _fmt((_number(x) - origin_x) * scale),
         _fmt(-(_number(y) - origin_y) * scale),
+    )
+
+
+def _footprint_point(x, y, origin_x, origin_y, scale):
+    """Convert EasyEDA footprint coordinates without flipping its Y axis."""
+    return (
+        _fmt((_number(x) - origin_x) * scale),
+        _fmt((_number(y) - origin_y) * scale),
     )
 
 
@@ -321,7 +332,7 @@ def ensure_symbol_available(library_path: Path, name: str, overwrite: bool) -> N
 
 
 def _layer(layer_id: str) -> str:
-    return _LAYER_NAMES.get(int(_number(layer_id)), "F.SilkS")
+    return _LAYER_NAMES.get(int(_number(layer_id)), "Dwgs.User")
 
 
 def _path_points(path: str, origin_x, origin_y):
@@ -355,7 +366,7 @@ def _path_points(path: str, origin_x, origin_y):
         else:
             index += 1
             continue
-        px, py = _point(x, y, origin_x, origin_y, _EE_UNIT_MM)
+        px, py = _footprint_point(x, y, origin_x, origin_y, _EE_UNIT_MM)
         points.append((px, py))
     return points
 
@@ -367,8 +378,12 @@ def _fp_graphic(kind, fields, origin_x, origin_y):
         width = _fmt(max(_number(fields[0]) * _EE_UNIT_MM, 0.05))
         lines = []
         for index in range(0, len(coords) - 3, 2):
-            x1, y1 = _point(coords[index], coords[index + 1], origin_x, origin_y, _EE_UNIT_MM)
-            x2, y2 = _point(coords[index + 2], coords[index + 3], origin_x, origin_y, _EE_UNIT_MM)
+            x1, y1 = _footprint_point(
+                coords[index], coords[index + 1], origin_x, origin_y, _EE_UNIT_MM
+            )
+            x2, y2 = _footprint_point(
+                coords[index + 2], coords[index + 3], origin_x, origin_y, _EE_UNIT_MM
+            )
             lines.append(
                 f"(fp_line (start {x1} {y1}) (end {x2} {y2}) "
                 f"(stroke (width {width}) (type default)) (layer {_quote(layer)}))"
@@ -377,8 +392,10 @@ def _fp_graphic(kind, fields, origin_x, origin_y):
     if kind == "RECT" and len(fields) >= 6:
         x, y, width, height = map(_number, fields[:4])
         layer = _layer(fields[4])
-        x1, y1 = _point(x, y, origin_x, origin_y, _EE_UNIT_MM)
-        x2, y2 = _point(x + width, y + height, origin_x, origin_y, _EE_UNIT_MM)
+        x1, y1 = _footprint_point(x, y, origin_x, origin_y, _EE_UNIT_MM)
+        x2, y2 = _footprint_point(
+            x + width, y + height, origin_x, origin_y, _EE_UNIT_MM
+        )
         line_width = _fmt(max(_number(fields[7] if len(fields) > 7 else 1) * _EE_UNIT_MM, 0.05))
         edges = [(x1, y1, x2, y1), (x2, y1, x2, y2), (x2, y2, x1, y2), (x1, y2, x1, y1)]
         return [
@@ -387,8 +404,16 @@ def _fp_graphic(kind, fields, origin_x, origin_y):
             for a, b, c, d in edges
         ]
     if kind == "CIRCLE" and len(fields) >= 6:
-        x, y = _point(fields[0], fields[1], origin_x, origin_y, _EE_UNIT_MM)
-        ex, ey = _point(_number(fields[0]) + _number(fields[2]), fields[1], origin_x, origin_y, _EE_UNIT_MM)
+        x, y = _footprint_point(
+            fields[0], fields[1], origin_x, origin_y, _EE_UNIT_MM
+        )
+        ex, ey = _footprint_point(
+            _number(fields[0]) + _number(fields[2]),
+            fields[1],
+            origin_x,
+            origin_y,
+            _EE_UNIT_MM,
+        )
         layer = _layer(fields[4])
         width = _fmt(max(_number(fields[3]) * _EE_UNIT_MM, 0.05))
         return [
@@ -396,10 +421,18 @@ def _fp_graphic(kind, fields, origin_x, origin_y):
             f"(stroke (width {width}) (type default)) (fill none) (layer {_quote(layer)}))"
         ]
     if kind == "SOLIDREGION" and len(fields) >= 4:
+        layer_id = int(_number(fields[0], -1))
+        region_type = fields[3].strip().lower()
+        if layer_id not in _SOLID_REGION_LAYERS or region_type not in _SOLID_REGION_TYPES:
+            return []
         points = _path_points(fields[2], origin_x, origin_y)
         if len(points) >= 3:
             xy = " ".join(f"(xy {x} {y})" for x, y in points)
-            return [f"(fp_poly (pts {xy}) (stroke (width 0.05) (type default)) (fill solid) (layer {_quote(_layer(fields[0]))}))"]
+            fill = "none" if layer_id == 99 else "solid"
+            return [
+                f"(fp_poly (pts {xy}) (stroke (width 0.05) (type default)) "
+                f"(fill {fill}) (layer {_quote(_layer(fields[0]))}))"
+            ]
     return []
 
 
@@ -407,7 +440,7 @@ def _fp_pad(fields, origin_x, origin_y) -> tuple[str, bool] | None:
     if len(fields) < 10:
         return None
     shape = fields[0].upper()
-    x, y = _point(fields[1], fields[2], origin_x, origin_y, _EE_UNIT_MM)
+    x, y = _footprint_point(fields[1], fields[2], origin_x, origin_y, _EE_UNIT_MM)
     width = max(_number(fields[3]) * _EE_UNIT_MM, 0.05)
     height = max(_number(fields[4]) * _EE_UNIT_MM, 0.05)
     layer_id = int(_number(fields[5]))
@@ -443,7 +476,7 @@ def _fp_pad(fields, origin_x, origin_y) -> tuple[str, bool] | None:
 def _fp_hole(fields, origin_x, origin_y) -> str | None:
     if len(fields) < 3:
         return None
-    x, y = _point(fields[0], fields[1], origin_x, origin_y, _EE_UNIT_MM)
+    x, y = _footprint_point(fields[0], fields[1], origin_x, origin_y, _EE_UNIT_MM)
     diameter = max(_number(fields[2]) * 2 * _EE_UNIT_MM, 0.2)
     return (
         f"(pad \"\" np_thru_hole circle (at {x} {y}) "
