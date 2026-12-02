@@ -1,4 +1,4 @@
-﻿{
+{
   "$schema": "https://go.kicad.org/pcm/schemas/v1",
   "packages": [
     {
@@ -26,13 +26,13 @@
       },
       "versions": [
         {
-          "version": "1.02",
+          "version": "1.03",
           "status": "stable",
           "kicad_version": "9.0",
-          "download_url": "https://github.com/Ihysol/kicad-library-manager/releases/download/V1.02/kicad-library-manager-1.02.zip",
-          "download_sha256": "0433232ee6d51bedf27e9bdb82978400a2caa113d5e1a1495b5d7c74791d5097",
-          "download_size": 81196,
-          "install_size": 336352
+          "download_url": "https://github.com/Ihysol/kicad-library-manager/releases/download/V1.03/kicad-library-manager-1.03.zip",
+          "download_sha256": "b268e079d4275da413d908de07a01bb34428aea88548cc94bd256dbd1b704389",
+          "download_size": 115780,
+          "install_size": 428634
         }
       ]
     }

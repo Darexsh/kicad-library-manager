@@ -1,4 +1,4 @@
-﻿{
+{
   "$schema": "https://go.kicad.org/pcm/schemas/v1",
   "name": "KiCad Library Manager",
   "identifier": "com.github.ihysol.kicad-library-manager",
@@ -27,10 +27,10 @@
       "version": "1.03",
       "status": "stable",
       "kicad_version": "9.0",
-      "download_url": "https://github.com/Ihysol/kicad-library-manager/releases/download/V1.02/kicad-library-manager-1.02.zip",
-      "download_sha256": "0433232ee6d51bedf27e9bdb82978400a2caa113d5e1a1495b5d7c74791d5097",
-      "download_size": 81196,
-      "install_size": 336352
+      "download_url": "https://github.com/Ihysol/kicad-library-manager/releases/download/V1.03/kicad-library-manager-1.03.zip",
+      "download_sha256": "87f1167bcb79314724c31d6ae93935e8a5565fadfea145d0208c2ee239e0e3bf",
+      "download_size": 115775,
+      "install_size": 428634
     }
   ]
 }
