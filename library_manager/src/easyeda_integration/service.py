@@ -1,6 +1,7 @@
 """Project-aware EasyEDA component import workflow."""
 
 import json
+import shutil
 from pathlib import Path
 
 try:
@@ -25,6 +26,7 @@ PROJECT_SYMBOL_LIB = _library_manager.PROJECT_SYMBOL_LIB
 PROJECT_FOOTPRINT_LIB = _library_manager.PROJECT_FOOTPRINT_LIB
 PROJECT_FOOTPRINT_LIB_NAME = _library_manager.PROJECT_FOOTPRINT_LIB_NAME
 PROJECT_3D_DIR = _library_manager.PROJECT_3D_DIR
+INPUT_ZIP_FOLDER = _library_manager.INPUT_ZIP_FOLDER
 
 
 def _find_3d_metadata(component: dict) -> dict | None:
@@ -109,6 +111,29 @@ def _download_3d(
     if available is None:
         return None, metadata
     return _project_model_path(available), metadata
+
+
+def _create_distribution_zip(symbol_name: str, part_number: str, log=None) -> Path:
+    """Export one imported component and move its distributable ZIP to input."""
+    export_paths = _library_manager.export_symbols([symbol_name])
+    if not export_paths:
+        raise RuntimeError(f"The project exporter could not create a ZIP for {symbol_name}.")
+
+    generated_zip = Path(export_paths[0])
+    INPUT_ZIP_FOLDER.mkdir(parents=True, exist_ok=True)
+    destination = INPUT_ZIP_FOLDER / generated_zip.name
+    if destination.exists():
+        destination = INPUT_ZIP_FOLDER / f"{generated_zip.stem}_{part_number}{generated_zip.suffix}"
+        sequence = 2
+        while destination.exists():
+            destination = INPUT_ZIP_FOLDER / (
+                f"{generated_zip.stem}_{part_number}_{sequence}{generated_zip.suffix}"
+            )
+            sequence += 1
+    shutil.move(str(generated_zip), str(destination))
+    if log:
+        log(f"[OK] Created distribution ZIP in {INPUT_ZIP_FOLDER}: {destination.name}")
+    return destination
 
 
 def import_component(
@@ -202,6 +227,21 @@ def import_component(
         if log:
             log(f"[OK] Added footprint '{footprint_name}' to {PROJECT_FOOTPRINT_LIB.name}.")
 
+    archive_path = None
+    if symbol_asset and footprint_asset:
+        try:
+            archive_path = _create_distribution_zip(
+                symbol_asset[0],
+                part_number,
+                log=log,
+            )
+        except Exception as exc:
+            warnings.append(f"Could not create distribution ZIP: {exc}")
+    else:
+        warnings.append(
+            "Distribution ZIP not created; select both Symbol and Footprint to package the part."
+        )
+
     if not imported:
         if warnings:
             raise ValueError(" ".join(warnings))
@@ -221,5 +261,6 @@ def import_component(
         "part_number": part_number,
         "name": resolved_name or "",
         "imported": imported,
+        "archive_path": str(archive_path) if archive_path else None,
         "warnings": warnings,
     }

@@ -152,9 +152,9 @@ def localize_3d_model_path(
 ) -> str:
     """
     Rewrites (model "...") paths in `mod_text` (or on-disk file) to:
-        ${KIPRJMOD}/<relative path from project to 3D model dir>/<SymbolName>.stp
+        ${KIPRJMOD}/<relative path from project to 3D model dir>/<SymbolName>.<ext>
     Example with KLM_DATA_DIR=../data:
-        ${KIPRJMOD}/../data/3dmodels/<SymbolName>.stp
+        ${KIPRJMOD}/../data/3dmodels/<SymbolName>.<ext>
     Uses footprint_map[footprint_name] to figure out SymbolName.
     Returns new text.
     """
@@ -174,8 +174,11 @@ def localize_3d_model_path(
     rel_3d_dir = Path(os.path.relpath(PROJECT_3D_DIR, PROJECT_DIR)).as_posix()
     for idx, elem in enumerate(mod_sexp):
         if isinstance(elem, list) and elem and str(elem[0]) == "model":
-            new_path = f"${{KIPRJMOD}}/{rel_3d_dir}/{symbol_name}.stp"
             if len(elem) > 1:
+                model_suffix = Path(str(elem[1])).suffix.lower()
+                if model_suffix not in {".stp", ".step", ".wrl"}:
+                    model_suffix = ".stp"
+                new_path = f"${{KIPRJMOD}}/{rel_3d_dir}/{symbol_name}{model_suffix}"
                 mod_sexp[idx][1] = new_path
                 modified = True
 
@@ -236,7 +239,12 @@ def rename_extracted_assets(
                 logger.error(f"Error renaming footprint {mod_file.name}: {e}")
 
     # --- 3D Models ---
-    for model_file in tempdir.rglob("*.stp"):
+    model_files = (
+        path
+        for path in tempdir.rglob("*")
+        if path.is_file() and path.suffix.lower() in {".stp", ".step", ".wrl"}
+    )
+    for model_file in model_files:
         stem = model_file.stem
         new_name = model_file.name
         symname = None
@@ -267,8 +275,9 @@ def rename_extracted_assets(
         )
     for mod in tempdir.rglob("*.kicad_mod"):
         logger.info(f"    found footprint file: {mod.name}")
-    for stp in tempdir.rglob("*.stp"):
-        logger.info(f"    found 3D model file: {stp.name}")
+    for model in tempdir.rglob("*"):
+        if model.is_file() and model.suffix.lower() in {".stp", ".step", ".wrl"}:
+            logger.info(f"    found 3D model file: {model.name}")
     else:
         logger.info(f"Renamed {rename_count} files total.")
 

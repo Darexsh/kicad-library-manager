@@ -74,7 +74,9 @@ def _classify_zip(zip_path: Path, existing_symbols: Set[str]) -> Dict[str, Any]:
         with zipfile.ZipFile(zip_path, "r") as zf:
             sym_files = [n for n in zf.namelist() if n.lower().endswith(".kicad_sym")]
             fp_files = [n for n in zf.namelist() if n.lower().endswith(".kicad_mod")]
-            model_files = [n for n in zf.namelist() if n.lower().endswith(".stp")]
+            model_files = [
+                n for n in zf.namelist() if n.lower().endswith((".stp", ".step", ".wrl"))
+            ]
 
             if not sym_files:
                 row["status"] = "MISSING_SYMBOL"

@@ -86,10 +86,11 @@ def _delete_symbols_worker(selected_symbols, queue) -> None:
             if fp_path.exists():
                 fp_path.unlink()
                 deleted_fp += 1
-            stp_path = project_3d_dir / f"{fp_name}.stp"
-            if stp_path.exists():
-                stp_path.unlink()
-                deleted_3d += 1
+            for suffix in (".stp", ".step", ".wrl"):
+                model_path = project_3d_dir / f"{fp_name}{suffix}"
+                if model_path.exists():
+                    model_path.unlink()
+                    deleted_3d += 1
 
         queue.put(("ok", deleted_syms, deleted_fp, deleted_3d))
     except Exception as e:

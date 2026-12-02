@@ -262,7 +262,7 @@ def build_symbol(
         f"(symbol {_quote(name)} (pin_names (offset 0.254)) "
         f"(exclude_from_sim no) (in_bom yes) (on_board yes) "
         f"{' '.join(properties_sexp)} "
-        f"(symbol {_quote(name + '_0_1')} {body}))"
+        f"{body})"
     )
     return name, symbol_text
 

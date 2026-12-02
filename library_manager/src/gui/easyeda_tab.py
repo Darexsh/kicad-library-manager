@@ -69,7 +69,8 @@ class EasyedaImportTab(wx.Panel):
             self,
             label=(
                 "Selected assets go to this project's configured libraries. A custom name "
-                "is shared across the symbol, footprint, and 3D model so they stay linked."
+                "is shared across the symbol, footprint, and 3D model so they stay linked. "
+                "Importing both a symbol and footprint also creates a ZIP in library_input."
             ),
         )
         target.Wrap(760)
@@ -195,6 +196,9 @@ class EasyedaImportTab(wx.Panel):
                 component_name = message[1].get("name", "")
                 label = f"{part_number} ({component_name})" if component_name else part_number
                 self._append_log(f"[OK] {label}: {imported}")
+                archive_path = message[1].get("archive_path")
+                if archive_path:
+                    self._append_log(f"[OK] Distribution ZIP ready: {archive_path}")
             elif kind == "error":
                 self._append_log(f"[ERROR] {message[1]}: {message[2]}")
             elif kind == "complete":

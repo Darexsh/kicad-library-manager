@@ -22,7 +22,7 @@ def process_zip(zip_file, rename_assets: bool = False, use_symbol_name: bool = F
     - import/normalize symbols
     - rename assets if requested
     - convert footprints to project schema and localize model paths
-    - copy .stp models
+    - copy STEP and WRL models
     """
     if use_symbol_name:
         logger.info(
@@ -187,17 +187,19 @@ def process_zip(zip_file, rename_assets: bool = False, use_symbol_name: bool = F
 
     # --- 3D models ---
     copied_3d_count = 0
-    for stp_file in model_root.rglob("*.stp"):
-        dest_file = PROJECT_3D_DIR / stp_file.name
+    for model_file in model_root.rglob("*"):
+        if not model_file.is_file() or model_file.suffix.lower() not in {".stp", ".step", ".wrl"}:
+            continue
+        dest_file = PROJECT_3D_DIR / model_file.name
         if dest_file.exists():
-            logger.warning(f'Skipped 3D model "{stp_file.name}" (already exists).')
+            logger.warning(f'Skipped 3D model "{model_file.name}" (already exists).')
             continue
         try:
-            shutil.copy(stp_file, dest_file)
+            shutil.copy(model_file, dest_file)
             copied_3d_count += 1
-            logger.info(f'Copied 3D model "{stp_file.name}" → {PROJECT_3D_DIR.name}')
+            logger.info(f'Copied 3D model "{model_file.name}" → {PROJECT_3D_DIR.name}')
         except Exception as e:
-            logger.error(f"[FAIL] Error copying 3D model {stp_file.name}: {e}")
+            logger.error(f"[FAIL] Error copying 3D model {model_file.name}: {e}")
 
     if copied_3d_count == 0:
         logger.warning("No new 3D models found or copied.")
@@ -218,7 +220,7 @@ def purge_zip_contents(zip_path: Path):
     Delete from the project whatever the given vendor ZIP previously added:
     - symbols in ProjectSymbols.kicad_sym
     - .kicad_mod footprints in ProjectFootprints.pretty
-    - .stp 3D models in /3dmodels
+    - STEP and WRL 3D models in /3dmodels
     """
     tempdir = INPUT_ZIP_FOLDER / "temp_extracted_purge"
     if tempdir.exists():
@@ -237,7 +239,7 @@ def purge_zip_contents(zip_path: Path):
 
     symbols_to_delete = set()
     original_footprint_stems = set()
-    original_stp_stems = set()
+    original_model_stems = set()
 
     # identify what needs to be purged
     for name in all_zip_names:
@@ -268,8 +270,8 @@ def purge_zip_contents(zip_path: Path):
         elif name_path.suffix == ".kicad_mod":
             original_footprint_stems.add(name_path.stem)
 
-        elif name_path.suffix.lower() == ".stp":
-            original_stp_stems.add(name_path.stem)
+        elif name_path.suffix.lower() in {".stp", ".step", ".wrl"}:
+            original_model_stems.add(name_path.stem)
 
     # remove symbols from ProjectSymbols.kicad_sym
     if symbols_to_delete and PROJECT_SYMBOL_LIB.exists():
@@ -331,19 +333,20 @@ def purge_zip_contents(zip_path: Path):
         f"Deleted {deleted_fp_count} footprints from {PROJECT_FOOTPRINT_LIB.name}."
     )
 
-    # remove .stp models
+    # remove STEP models
     deleted_3d_count = 0
     stems_to_check = set()
-    for stem in original_stp_stems.union(symbols_to_delete):
+    for stem in original_model_stems.union(symbols_to_delete):
         c = canonical_part_name(stem)
         stems_to_check.add(stem)
         stems_to_check.add(c)
         stems_to_check.add(f"LIB_{c}")
     for stem in stems_to_check:
-        stp_path = PROJECT_3D_DIR / (stem + ".stp")
-        if stp_path.exists():
-            stp_path.unlink()
-            deleted_3d_count += 1
+        for suffix in (".stp", ".step", ".wrl"):
+            model_path = PROJECT_3D_DIR / (stem + suffix)
+            if model_path.exists():
+                model_path.unlink()
+                deleted_3d_count += 1
 
     logger.info(
         f"Deleted {deleted_3d_count} 3D model files from {PROJECT_3D_DIR.name}."
@@ -491,7 +494,9 @@ def export_symbols(selected_symbols: list[str]) -> list[Path]:
             for block in model_blocks:
                 try:
                     m = re.search(
-                        r'["\']?([^"\']+\.stp)["\']?', block, flags=re.IGNORECASE
+                        r'["\']?([^"\']+\.(?:stp|step|wrl))["\']?',
+                        block,
+                        flags=re.IGNORECASE,
                     )
                     if not m:
                         logger.warning(
@@ -513,11 +518,9 @@ def export_symbols(selected_symbols: list[str]) -> list[Path]:
                         raw_path = raw_path.replace(env_var, "3d_models")
 
                     model_path = Path(raw_path)
-                    kiprojmod_root = PROJECT_SYMBOL_LIB.parent.parent
-
                     if "${KIPRJMOD}" in str(model_path):
                         model_path = Path(
-                            str(model_path).replace("${KIPRJMOD}", str(kiprojmod_root))
+                            str(model_path).replace("${KIPRJMOD}", str(PROJECT_DIR))
                         )
 
                     if model_path.exists():
@@ -534,7 +537,12 @@ def export_symbols(selected_symbols: list[str]) -> list[Path]:
                                 f"Found relative 3D model for {sym}: {rel_model}"
                             )
                         else:
-                            logger.warning(f"3D model not found: {model_path}")
+                            project_model = (PROJECT_3D_DIR / model_path.name).resolve()
+                            if project_model.exists():
+                                resolved_models.append(project_model)
+                                logger.debug(f"Found project 3D model for {sym}: {project_model}")
+                            else:
+                                logger.warning(f"3D model not found: {model_path}")
 
                 except Exception as e:
                     logger.warning(f"Failed to parse model block: {e}")
