@@ -615,11 +615,18 @@ class MainFrameOperationsMixin:
         else:
             self.append_log(f"[ERROR] ZIP scan failed: {payload}")
 
-    def _start_zip_process(self, paths, is_purge: bool, use_symbol_name: bool):
+    def _start_zip_process(
+        self,
+        paths,
+        is_purge: bool,
+        use_symbol_name: bool,
+        delete_archives: bool = False,
+    ):
         if self._zip_busy:
             return
         self.append_log("[INFO] Processing ZIP archives in background...")
         self._set_zip_busy(True)
+        self._zip_delete_archives_after_purge = delete_archives
         self._zip_process_queue = _make_queue()
         self._zip_process = _start_worker(
             _process_archives_worker,
@@ -628,6 +635,7 @@ class MainFrameOperationsMixin:
                 is_purge,
                 False,
                 use_symbol_name,
+                delete_archives,
                 self._zip_process_queue,
             ),
         )
@@ -646,12 +654,20 @@ class MainFrameOperationsMixin:
             self._zip_process.join(timeout=0)
         self._set_zip_busy(False)
         if status == "ok" and payload:
-            self.append_log("[OK] Action complete. Refreshing lists...")
+            if getattr(self, "_zip_delete_archives_after_purge", False):
+                self.append_log(
+                    "[OK] Purged project assets and deleted the selected ZIP archive."
+                )
+            else:
+                self.append_log("[OK] Action complete. Refreshing lists...")
+            self._zip_delete_archives_after_purge = False
             self.refresh_zip_list_async()
             self.refresh_symbol_list()
         elif status == "ok":
+            self._zip_delete_archives_after_purge = False
             self.append_log("[FAIL] Action failed. See log for details.")
         else:
+            self._zip_delete_archives_after_purge = False
             self.append_log(f"[ERROR] Action failed: {payload}")
 
     def _load_and_set_board_images(self, top_path: str | None, bottom_path: str | None):

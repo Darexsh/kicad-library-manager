@@ -48,7 +48,7 @@ class MainFrameDataMixin:
                     not is_disabled and raw_status != "PARTIAL",
                     row.get("name", "unknown.zip"),
                     icontext,
-                    "double-click to delete",
+                    "double-click to purge and delete",
                 ]
             )
 

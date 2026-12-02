@@ -110,7 +110,7 @@ class MainFrameEventsMixin:
         self._start_delete_symbols(selected)
 
     def on_zip_delete_clicked(self, event):
-        """Delete the ZIP file when double-clicking the Delete column."""
+        """Purge a ZIP's imported assets, then remove the archive itself."""
         item = event.GetItem()
         if not item.IsOk():
             return
@@ -130,21 +130,20 @@ class MainFrameEventsMixin:
 
         result = show_message(
             self,
-            f"Delete '{zip_path.name}' from the input folder?",
-            "Confirm Delete",
+            f"Purge this archive's symbols, footprints, and 3D models from the project, "
+            f"then delete '{zip_path.name}' from the input folder?",
+            "Confirm Purge and Delete",
             wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING,
         )
         if result != wx.ID_YES:
             return
 
-        try:
-            zip_path.unlink(missing_ok=True)
-            self.append_log(f"[OK] Deleted {zip_path.name}")
-        except Exception as e:
-            self.append_log(f"[ERROR] Could not delete {zip_path.name}: {e}")
-            return
-
-        self.refresh_zip_list()
+        self._start_zip_process(
+            [zip_path],
+            is_purge=True,
+            use_symbol_name=self.chk_use_symbol_name.GetValue(),
+            delete_archives=True,
+        )
 
     def on_use_symbol_name_toggled(self, event):
         """Save preference to backend config."""

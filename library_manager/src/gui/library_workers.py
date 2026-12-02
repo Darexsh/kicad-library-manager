@@ -1,6 +1,7 @@
 """Background tasks for project library and DRC operations."""
 
 from pathlib import Path
+import zipfile
 
 try:
     from .. import gui_core as _gui_core
@@ -17,14 +18,31 @@ def _scan_zip_folder_worker(folder_str: str, queue) -> None:
     except Exception as e:
         queue.put(("error", str(e)))
 
-def _process_archives_worker(paths, is_purge, rename_assets, use_symbol_name, queue) -> None:
+def _process_archives_worker(
+    paths,
+    is_purge,
+    rename_assets,
+    use_symbol_name,
+    delete_archives,
+    queue,
+) -> None:
     try:
+        if delete_archives:
+            if not is_purge:
+                raise ValueError("An archive can only be removed after a purge.")
+            unreadable = [path for path in paths if not zipfile.is_zipfile(path)]
+            if unreadable:
+                raise ValueError(f"Cannot purge unreadable archive: {unreadable[0]}")
+
         ok = _gui_core.process_archives(
             [Path(p) for p in paths],
             is_purge=is_purge,
             rename_assets=rename_assets,
             use_symbol_name=use_symbol_name,
         )
+        if ok and delete_archives:
+            for path in paths:
+                Path(path).unlink(missing_ok=True)
         queue.put(("ok", ok))
     except Exception as e:
         queue.put(("error", str(e)))
