@@ -174,11 +174,19 @@ def _symbol_primitive(kind, fields, origin_x, origin_y) -> str | None:
     return None
 
 
-def build_symbol(component: dict, part_number: str, footprint_library_name: str) -> tuple[str, str]:
+def build_symbol(
+    component: dict,
+    part_number: str,
+    footprint_library_name: str,
+    name_override: str | None = None,
+) -> tuple[str, str]:
     data = _symbol_data(component)
     head = data.get("head") or {}
     properties = head.get("c_para") or {}
-    name = _safe_name(properties.get("name") or component.get("title"), part_number)
+    name = _safe_name(
+        name_override or properties.get("name") or component.get("title"),
+        part_number,
+    )
     bbox = data.get("BBox") or {}
     subparts = component.get("subparts")
     if isinstance(subparts, list) and subparts:
@@ -209,7 +217,9 @@ def build_symbol(component: dict, part_number: str, footprint_library_name: str)
         symbol_units = [data]
 
     reference = _safe_name(properties.get("pre") or "U", "U").replace("?", "")
-    package_name = _safe_name(properties.get("package"), "")
+    package_name = _safe_name(
+        name_override or properties.get("package"), ""
+    )
     footprint_ref = f"{footprint_library_name}:{package_name}" if package_name else ""
     lcsc = component.get("lcsc") or {}
     datasheet = lcsc.get("url") or f"https://www.lcsc.com/datasheet/{part_number}.pdf"
@@ -447,6 +457,7 @@ def build_footprint(
     part_number: str,
     model_path: str | None = None,
     model_transform: dict | None = None,
+    name_override: str | None = None,
 ) -> tuple[str, str, bool]:
     package = component.get("packageDetail") or {}
     data = package.get("dataStr")
@@ -454,7 +465,10 @@ def build_footprint(
         raise ValueError("This EasyEDA component has no supported footprint data.")
     head = data.get("head") or {}
     meta = head.get("c_para") or {}
-    name = _safe_name(meta.get("package") or package.get("title"), part_number)
+    name = _safe_name(
+        name_override or meta.get("package") or package.get("title"),
+        part_number,
+    )
     origin_x = _number(head.get("x"))
     origin_y = _number(head.get("y"))
 

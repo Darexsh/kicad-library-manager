@@ -37,7 +37,7 @@ One focused GUI for importing parts, maintaining design rules, preparing exports
 
 ### Import components from EasyEDA
 
-Open the **EasyEDA** tab and enter one or more LCSC part numbers, such as `C2040`. Choose which symbol, footprint, and 3D model assets to download, then select **DOWNLOAD TO PROJECT**. An internet connection is required. Existing assets are kept unless **Overwrite existing assets** is selected.
+Open the **EasyEDA** tab and enter one or more LCSC part numbers, such as `C2040`. To assign names per part, enter comma-separated pairs such as `C2040=ESP32, C20197=ESP32-WROOM`. Alternatively, use the optional name field for a single part. The selected symbol, footprint, and 3D model use that name and their links update automatically. An internet connection is required. Existing assets are kept unless **Overwrite existing assets** is selected.
 
 ## Configure Mouser Auto Order
 

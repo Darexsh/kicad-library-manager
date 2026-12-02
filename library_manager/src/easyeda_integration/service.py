@@ -87,11 +87,16 @@ def _project_model_path(path: Path) -> str:
     return "$" + "{KIPRJMOD}/" + relative.as_posix()
 
 
-def _download_3d(client: EasyedaClient, metadata: dict, overwrite: bool) -> tuple[str | None, dict]:
+def _download_3d(
+    client: EasyedaClient,
+    metadata: dict,
+    overwrite: bool,
+    name_override: str | None = None,
+) -> tuple[str | None, dict]:
     PROJECT_3D_DIR.mkdir(parents=True, exist_ok=True)
-    model_base = PROJECT_3D_DIR / metadata["name"]
-    step_path = model_base.with_suffix(".step")
-    wrl_path = model_base.with_suffix(".wrl")
+    model_name = _safe_name(name_override or metadata["name"], "easyeda_model")
+    step_path = PROJECT_3D_DIR / f"{model_name}.step"
+    wrl_path = PROJECT_3D_DIR / f"{model_name}.wrl"
 
     if overwrite or not (step_path.exists() or wrl_path.exists()):
         obj_data, step_data = client.get_3d_model(metadata["id"])
@@ -111,6 +116,7 @@ def import_component(
     options: dict[str, bool],
     overwrite: bool = False,
     log=None,
+    name_override: str | None = None,
 ) -> dict:
     """Fetch and add selected EasyEDA assets to the configured project libraries."""
     client = EasyedaClient()
@@ -120,6 +126,11 @@ def import_component(
     wants_model = bool(options.get("model"))
     if not (wants_symbol or wants_footprint or wants_model):
         raise ValueError("Select at least one asset type to import.")
+    name_override = (name_override or "").strip() or None
+    if name_override:
+        name_override = _safe_name(name_override, "")
+        if not name_override:
+            raise ValueError("Enter a component name containing letters or numbers.")
 
     component = client.get_component(part_number)
     imported = []
@@ -127,23 +138,38 @@ def import_component(
 
     symbol_asset = None
     if wants_symbol:
-        symbol_asset = build_symbol(component, part_number, PROJECT_FOOTPRINT_LIB_NAME)
+        symbol_asset = build_symbol(
+            component,
+            part_number,
+            PROJECT_FOOTPRINT_LIB_NAME,
+            name_override=name_override,
+        )
         ensure_symbol_available(PROJECT_SYMBOL_LIB, symbol_asset[0], overwrite)
 
     footprint_asset = None
     if wants_footprint:
-        footprint_asset = build_footprint(component, part_number)
+        footprint_asset = build_footprint(
+            component,
+            part_number,
+            name_override=name_override,
+        )
         footprint_file = PROJECT_FOOTPRINT_LIB / f"{footprint_asset[0]}.kicad_mod"
         if footprint_file.exists() and not overwrite:
             raise FileExistsError(f"Footprint '{footprint_file.name}' already exists.")
 
     model_path = None
     model_transform = None
+    model_metadata = None
     if wants_model:
-        metadata = _find_3d_metadata(component)
-        if metadata:
+        model_metadata = _find_3d_metadata(component)
+        if model_metadata:
             try:
-                model_path, model_transform = _download_3d(client, metadata, overwrite)
+                model_path, model_transform = _download_3d(
+                    client,
+                    model_metadata,
+                    overwrite,
+                    name_override=name_override,
+                )
                 if model_path:
                     imported.append("3D model")
                     if log:
@@ -168,6 +194,7 @@ def import_component(
             part_number,
             model_path=model_path,
             model_transform=model_transform,
+            name_override=name_override,
         )
         footprint_file = PROJECT_FOOTPRINT_LIB / f"{footprint_name}.kicad_mod"
         write_footprint(footprint_file, footprint_text, overwrite)
@@ -182,4 +209,17 @@ def import_component(
     if log:
         for warning in warnings:
             log(f"[WARN] {part_number}: {warning}")
-    return {"part_number": part_number, "imported": imported, "warnings": warnings}
+    resolved_name = name_override
+    if not resolved_name:
+        if symbol_asset:
+            resolved_name = symbol_asset[0]
+        elif footprint_asset:
+            resolved_name = footprint_asset[0]
+        elif model_metadata:
+            resolved_name = model_metadata["name"]
+    return {
+        "part_number": part_number,
+        "name": resolved_name or "",
+        "imported": imported,
+        "warnings": warnings,
+    }

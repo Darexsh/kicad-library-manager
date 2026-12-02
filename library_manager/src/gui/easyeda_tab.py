@@ -1,5 +1,7 @@
 """EasyEDA component download and project-library import tab."""
 
+import re
+
 from .runtime import (
     _make_queue,
     _set_bold_labels,
@@ -36,7 +38,7 @@ class EasyedaImportTab(wx.Panel):
 
         id_row = wx.BoxSizer(wx.HORIZONTAL)
         id_row.Add(
-            wx.StaticText(self, label="LCSC part number(s):"),
+            wx.StaticText(self, label="LCSC number(s) / number=name:"),
             0,
             wx.ALIGN_CENTER_VERTICAL | wx.RIGHT,
             8,
@@ -45,9 +47,27 @@ class EasyedaImportTab(wx.Panel):
             self,
             style=wx.TE_PROCESS_ENTER,
         )
-        self.txt_part_numbers.SetHint("C2040, C20197")
+        self.txt_part_numbers.SetHint("C2040=ESP32, C20197=ESP32-WROOM")
+        self.txt_part_numbers.SetToolTip(
+            "Separate parts with commas. Add =Name to assign a different name to each part."
+        )
         id_row.Add(self.txt_part_numbers, 1, wx.EXPAND)
         box_sizer.Add(id_row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+
+        name_row = wx.BoxSizer(wx.HORIZONTAL)
+        name_row.Add(
+            wx.StaticText(self, label="Name for one part (optional):"),
+            0,
+            wx.ALIGN_CENTER_VERTICAL | wx.RIGHT,
+            8,
+        )
+        self.txt_component_name = wx.TextCtrl(self, style=wx.TE_PROCESS_ENTER)
+        self.txt_component_name.SetHint("ESP32")
+        self.txt_component_name.SetToolTip(
+            "Use this name for the symbol, footprint, and 3D model. Their links will be updated too."
+        )
+        name_row.Add(self.txt_component_name, 1, wx.EXPAND)
+        box_sizer.Add(name_row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
         options_row = wx.BoxSizer(wx.HORIZONTAL)
         self.chk_symbol = wx.CheckBox(self, label="Symbol")
@@ -62,7 +82,10 @@ class EasyedaImportTab(wx.Panel):
 
         target = wx.StaticText(
             self,
-            label="Destination: the configured project symbol, footprint, and 3D libraries.",
+            label=(
+                "Selected assets go to this project's configured libraries. A custom name "
+                "is shared across the symbol, footprint, and 3D model so they stay linked."
+            ),
         )
         target.Wrap(760)
         target.SetForegroundColour(wx.Colour(105, 105, 105))
@@ -88,6 +111,7 @@ class EasyedaImportTab(wx.Panel):
 
         self.btn_import.Bind(wx.EVT_BUTTON, self.on_import)
         self.txt_part_numbers.Bind(wx.EVT_TEXT_ENTER, self.on_import)
+        self.txt_component_name.Bind(wx.EVT_TEXT_ENTER, self.on_import)
 
     def _append_log(self, message: str) -> None:
         if self.log_ctrl:
@@ -96,15 +120,63 @@ class EasyedaImportTab(wx.Panel):
             self.log_callback(message)
 
     @staticmethod
-    def _parse_part_numbers(value: str) -> list[str]:
-        values = value.replace(",", " ").replace(";", " ").split()
-        return list(dict.fromkeys(item.strip().upper() for item in values if item.strip()))
+    def _parse_import_entries(value: str) -> list[tuple[str, str | None]]:
+        entries = []
+        seen = {}
+        for group in re.split(r"[,;\n]+", value):
+            group = group.strip()
+            if not group:
+                continue
+
+            if "=" in group:
+                part_number, component_name = group.split("=", 1)
+                part_number = part_number.strip().upper()
+                component_name = component_name.strip()
+                if not re.fullmatch(r"C[0-9]+", part_number):
+                    raise ValueError(f"Invalid LCSC/name entry: {group}")
+                if not component_name:
+                    raise ValueError(f"Enter a name after '=' for {part_number}.")
+                if "=" in component_name:
+                    raise ValueError(f"Invalid component name for {part_number}.")
+                parsed_group = [(part_number, component_name)]
+            else:
+                part_numbers = [item.strip().upper() for item in group.split()]
+                invalid = [item for item in part_numbers if not re.fullmatch(r"C[0-9]+", item)]
+                if invalid:
+                    raise ValueError(f"Invalid LCSC part number: {invalid[0]}")
+                parsed_group = [(part_number, None) for part_number in part_numbers]
+
+            for part_number, component_name in parsed_group:
+                if part_number in seen:
+                    if seen[part_number] != component_name:
+                        raise ValueError(f"{part_number} has more than one assigned name.")
+                    continue
+                seen[part_number] = component_name
+                entries.append((part_number, component_name))
+        return entries
 
     def on_import(self, event):
-        part_numbers = self._parse_part_numbers(self.txt_part_numbers.GetValue())
-        if not part_numbers:
+        try:
+            import_entries = self._parse_import_entries(self.txt_part_numbers.GetValue())
+        except ValueError as exc:
+            self.lbl_status.SetLabel(str(exc))
+            return
+        if not import_entries:
             self.lbl_status.SetLabel("Enter at least one LCSC part number.")
             return
+        component_name = self.txt_component_name.GetValue().strip()
+        if component_name and any(name for _, name in import_entries):
+            self.lbl_status.SetLabel(
+                "Use the name field or number=name entries, not both."
+            )
+            return
+        if component_name and len(import_entries) > 1:
+            self.lbl_status.SetLabel(
+                "Use one LCSC part number when entering a custom component name."
+            )
+            return
+        if component_name:
+            import_entries = [(import_entries[0][0], component_name)]
 
         options = {
             "symbol": self.chk_symbol.GetValue(),
@@ -116,12 +188,17 @@ class EasyedaImportTab(wx.Panel):
             return
 
         self.btn_import.Disable()
-        self.lbl_status.SetLabel(f"Preparing to import {len(part_numbers)} component(s)...")
+        self.lbl_status.SetLabel(f"Preparing to import {len(import_entries)} component(s)...")
         self.log_ctrl.Clear()
         self._queue = _make_queue()
         self._worker = _start_worker(
             _easyeda_import_worker,
-            (part_numbers, options, self.chk_overwrite.GetValue(), self._queue),
+            (
+                import_entries,
+                options,
+                self.chk_overwrite.GetValue(),
+                self._queue,
+            ),
         )
         if not self._timer:
             self._timer = wx.Timer(self)
@@ -145,7 +222,9 @@ class EasyedaImportTab(wx.Panel):
             elif kind == "result":
                 imported = ", ".join(message[1].get("imported", []))
                 part_number = message[1].get("part_number", "")
-                self._append_log(f"[OK] {part_number}: {imported}")
+                component_name = message[1].get("name", "")
+                label = f"{part_number} ({component_name})" if component_name else part_number
+                self._append_log(f"[OK] {label}: {imported}")
             elif kind == "error":
                 self._append_log(f"[ERROR] {message[1]}: {message[2]}")
             elif kind == "complete":
