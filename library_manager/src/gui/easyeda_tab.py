@@ -38,7 +38,7 @@ class EasyedaImportTab(wx.Panel):
 
         id_row = wx.BoxSizer(wx.HORIZONTAL)
         id_row.Add(
-            wx.StaticText(self, label="LCSC number(s) / number=name:"),
+            wx.StaticText(self, label="LCSC number(s) / LCSC=name:"),
             0,
             wx.ALIGN_CENTER_VERTICAL | wx.RIGHT,
             8,
@@ -49,25 +49,10 @@ class EasyedaImportTab(wx.Panel):
         )
         self.txt_part_numbers.SetHint("C2040=ESP32, C20197=ESP32-WROOM")
         self.txt_part_numbers.SetToolTip(
-            "Separate parts with commas. Add =Name to assign a different name to each part."
+            "Separate parts with commas. Add =Name to assign a custom name to a part."
         )
         id_row.Add(self.txt_part_numbers, 1, wx.EXPAND)
         box_sizer.Add(id_row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
-
-        name_row = wx.BoxSizer(wx.HORIZONTAL)
-        name_row.Add(
-            wx.StaticText(self, label="Name for one part (optional):"),
-            0,
-            wx.ALIGN_CENTER_VERTICAL | wx.RIGHT,
-            8,
-        )
-        self.txt_component_name = wx.TextCtrl(self, style=wx.TE_PROCESS_ENTER)
-        self.txt_component_name.SetHint("ESP32")
-        self.txt_component_name.SetToolTip(
-            "Use this name for the symbol, footprint, and 3D model. Their links will be updated too."
-        )
-        name_row.Add(self.txt_component_name, 1, wx.EXPAND)
-        box_sizer.Add(name_row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
         options_row = wx.BoxSizer(wx.HORIZONTAL)
         self.chk_symbol = wx.CheckBox(self, label="Symbol")
@@ -111,7 +96,6 @@ class EasyedaImportTab(wx.Panel):
 
         self.btn_import.Bind(wx.EVT_BUTTON, self.on_import)
         self.txt_part_numbers.Bind(wx.EVT_TEXT_ENTER, self.on_import)
-        self.txt_component_name.Bind(wx.EVT_TEXT_ENTER, self.on_import)
 
     def _append_log(self, message: str) -> None:
         if self.log_ctrl:
@@ -164,20 +148,6 @@ class EasyedaImportTab(wx.Panel):
         if not import_entries:
             self.lbl_status.SetLabel("Enter at least one LCSC part number.")
             return
-        component_name = self.txt_component_name.GetValue().strip()
-        if component_name and any(name for _, name in import_entries):
-            self.lbl_status.SetLabel(
-                "Use the name field or number=name entries, not both."
-            )
-            return
-        if component_name and len(import_entries) > 1:
-            self.lbl_status.SetLabel(
-                "Use one LCSC part number when entering a custom component name."
-            )
-            return
-        if component_name:
-            import_entries = [(import_entries[0][0], component_name)]
-
         options = {
             "symbol": self.chk_symbol.GetValue(),
             "footprint": self.chk_footprint.GetValue(),
