@@ -87,17 +87,13 @@ def _symbol_names_from_zip(zf: zipfile.ZipFile, symbol_files: List[str]) -> Set[
 
 
 def _collect_exported_symbols() -> Set[str]:
-    """Collect symbols in exported packages, including EasyEDA ZIPs in input."""
+    """Collect symbols from package ZIPs currently present in library_output."""
     exported_symbols: Set[str] = set()
     package_paths = (
-        set(OUTPUT_ZIP_FOLDER.glob("*.zip")) if OUTPUT_ZIP_FOLDER.exists() else set()
+        set(OUTPUT_ZIP_FOLDER.glob("*.zip"))
+        if OUTPUT_ZIP_FOLDER.exists()
+        else set()
     )
-    if INPUT_ZIP_FOLDER.exists():
-        package_paths.update(
-            path
-            for path in INPUT_ZIP_FOLDER.glob("*.zip")
-            if path.stem.casefold().startswith("lib_")
-        )
 
     for package_path in package_paths:
         try:

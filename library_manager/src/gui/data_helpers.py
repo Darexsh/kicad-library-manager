@@ -38,17 +38,32 @@ class MainFrameDataMixin:
             "ERROR": (wx.Colour(255, 80, 80), "ERROR"),
             "NONE": (wx.Colour(180, 180, 180), "MISSING"),
         }
+        export_status_styles = {
+            "EXPORTED": (wx.Colour(0, 255, 0), "EXPORTED"),
+            "NOT EXPORTED": (wx.Colour(255, 80, 80), "NOT EXPORTED"),
+            "PARTIAL": (wx.Colour(255, 160, 0), "PARTIAL"),
+            "UNKNOWN": (wx.Colour(180, 180, 180), "UNKNOWN"),
+            "N/A": (wx.Colour(180, 180, 180), "N/A"),
+        }
         for row in self.zip_rows:
             raw_status = row.get("status", "")
             colour, text = status_styles.get(raw_status, (wx.Colour(180, 180, 180), raw_status or "-"))
             is_disabled = raw_status in ("MISSING_SYMBOL", "MISSING_FOOTPRINT")
             icontext = wx.dataview.DataViewIconText(f" {text}", self._make_status_icon(colour))
+            raw_export_status = row.get("export_status", "UNKNOWN")
+            export_colour, export_text = export_status_styles.get(
+                raw_export_status,
+                (wx.Colour(180, 180, 180), raw_export_status or "UNKNOWN"),
+            )
+            export_icontext = wx.dataview.DataViewIconText(
+                f" {export_text}", self._make_status_icon(export_colour)
+            )
             model.AppendItem(
                 [
                     not is_disabled and raw_status != "PARTIAL",
                     row.get("name", "unknown.zip"),
                     icontext,
-                    row.get("export_status", "UNKNOWN"),
+                    export_icontext,
                     "double-click to purge and delete",
                 ]
             )
