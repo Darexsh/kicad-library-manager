@@ -61,14 +61,22 @@ class MainFrameLayoutMixin:
     def _create_tabs(self, panel, vbox):
         # --- Tabs ---
         self.notebook = wx.Notebook(panel)
-        self.tab_zip = wx.Panel(self.notebook)
-        self.tab_symbol = wx.Panel(self.notebook)
+        self.tab_library = wx.Panel(self.notebook)
+        self.library_notebook = wx.Notebook(self.tab_library)
+        self.tab_zip = wx.Panel(self.library_notebook)
+        self.tab_symbol = wx.Panel(self.library_notebook)
         self.tab_drc = wx.Panel(self.notebook)
         self.tab_board = wx.Panel(self.notebook)
         self.tab_mouser = MouserAutoOrderTab(self.notebook, log_callback=self.append_log)
         self.tab_easyeda = EasyedaImportTab(self.notebook, log_callback=self.append_log)
-        self.notebook.AddPage(self.tab_zip, "Import ZIP Archives")
-        self.notebook.AddPage(self.tab_symbol, "Export Project Symbols")
+
+        library_sizer = wx.BoxSizer(wx.VERTICAL)
+        library_sizer.Add(self.library_notebook, 1, wx.EXPAND)
+        self.tab_library.SetSizer(library_sizer)
+        self.library_notebook.AddPage(self.tab_zip, "Import ZIP Archives")
+        self.library_notebook.AddPage(self.tab_symbol, "Export Project Symbols")
+
+        self.notebook.AddPage(self.tab_library, "Import / Export")
         self.notebook.AddPage(self.tab_drc, "DRC Manager")
         self.notebook.AddPage(self.tab_board, "PCB Exports")
         self.notebook.AddPage(self.tab_easyeda, "EasyEDA")
@@ -718,6 +726,9 @@ class MainFrameLayoutMixin:
         self.Bind(wx.EVT_BUTTON, self.on_refresh_zips, self.btn_refresh_zips)
         self.Bind(wx.EVT_CHECKBOX, self.on_master_zip_toggle, self.chk_master_zip)
         self.notebook.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self.on_tab_changed)
+        self.library_notebook.Bind(
+            wx.EVT_NOTEBOOK_PAGE_CHANGED, self.on_library_tab_changed
+        )
         self.Bind(wx.EVT_BUTTON, self.on_toggle_log, self.btn_toggle_log)
         self.Bind(wx.EVT_BUTTON, self.on_generate_board_images, self.btn_generate_board)
         self.Bind(wx.EVT_BUTTON, self.on_generate_custom_board_images, self.btn_render_custom)

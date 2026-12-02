@@ -516,6 +516,10 @@ class MainFrameEventsMixin:
 
     def on_tab_changed(self, event):
         """Automatically refresh the correct list when switching tabs."""
+        if event.GetEventObject() is not self.notebook:
+            event.Skip()
+            return
+
         new_sel = self.notebook.GetSelection()
         if hasattr(self, "_last_tab") and new_sel == self._last_tab:
             event.Skip()
@@ -524,11 +528,8 @@ class MainFrameEventsMixin:
         sel = self.notebook.GetSelection()
         tab_label = self.notebook.GetPageText(sel)
 
-        if "Import ZIP" in tab_label:
-            self.refresh_zip_list_async()
-
-        elif "Export Project" in tab_label:
-            self.refresh_symbol_list_async()
+        if "Import / Export" in tab_label:
+            self._refresh_active_library_tab()
 
         elif "DRC" in tab_label:
             self.append_log("[INFO] DRC Manager ready.")
@@ -542,6 +543,20 @@ class MainFrameEventsMixin:
         elif "easyeda" in tab_label.lower():
             self.append_log("[INFO] EasyEDA component import ready.")
         event.Skip()
+
+    def on_library_tab_changed(self, event):
+        """Refresh the import or export list when switching inner tabs."""
+        self._refresh_active_library_tab()
+        event.Skip()
+
+    def _refresh_active_library_tab(self):
+        selection = self.library_notebook.GetSelection()
+        if selection != wx.NOT_FOUND:
+            tab_label = self.library_notebook.GetPageText(selection)
+            if "Import ZIP" in tab_label:
+                self.refresh_zip_list_async()
+            elif "Export Project" in tab_label:
+                self.refresh_symbol_list_async()
 
     def on_board_tab_changed(self, event):
         self._refresh_active_board_subtab()
