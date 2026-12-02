@@ -1,87 +1,115 @@
-﻿# KiCad Library Manager (wxPython)
+<div align="center">
 
-wxPython-based GUI and CLI for importing, purging, and exporting component ZIPs into this KiCad template.
+# KiCad Library Manager
 
----
+### From component ZIPs to project-ready libraries.
 
-## Features
+One focused GUI for importing parts, maintaining design rules, preparing exports, and working with BOMs.
 
-* Import component `.zip` archives into project symbol/footprint/3D libraries
-* Drag-and-drop ZIP support with status checks (missing symbol/footprint detection)
-* Purge previously imported parts
-* Export project symbols with footprint/3D validation
-* Delete selected symbols plus linked footprints/3D models
-* DRC rules updater based on PCB layer count
-* Generate top/bottom board images via `kicad-cli` with crop frame + presets
-* Save board previews to `klm_data/Docs/img`
-* BOM generation (via `kicad-cli`), BOM parsing, and Mouser Auto Order workflow
-* GUI-first (`library_manager/src/gui_wx.py`) with a companion CLI (`library_manager/src/cli_main.py`)
+![Version 1.03](https://img.shields.io/badge/version-1.03-2563eb?style=flat-square)
+![KiCad 9](https://img.shields.io/badge/KiCad-9.0-2563eb?style=flat-square)
+![wxPython](https://img.shields.io/badge/interface-wxPython-2563eb?style=flat-square)
+
+[Features](#what-it-does) · [Install](#installation) · [Run-from-source](#run-from-source) · [Build](#build-a-plugin-package)
+
+</div>
 
 ---
 
-## Usage
+## What it does
 
-### Install as KiCad plugin (recommended)
+| Workspace | Use it to |
+| --- | --- |
+| **Import ZIP Archives** | Drop or select component archives, review symbol and asset checks, then import or purge parts. |
+| **Export Project Symbols** | Select project symbols and create ZIP packages with linked footprint and 3D model validation. |
+| **DRC Manager** | Apply a rules template based on the board's copper layer count, or edit the active `.kicad_dru` file directly. |
+| **PCB Exports** | Export schematics and selected PCB layers as PDF or SVG, and create framed top/bottom board previews with KiCad's `kicad-cli`. |
+| **EasyEDA** | Download selected symbols, footprints, and 3D models by LCSC part number into the configured project libraries. |
+| **Mouser Auto Order** | Generate and parse BOMs, then continue the ordering workflow with Mouser. |
 
-**Option A: Add repo URL**
+### A practical component workflow
 
-1. In KiCad, open **Plugin and Content Manager**.
-2. Add this repository URL in the repositories list: `https://ihysol.github.io/kicad-library-manager/repository.json`
-3. Click **Update** and install the plugin.
-4. Restart KiCad.
+1. Open a board in KiCad's PCB Editor and launch **KiCad Library Manager**.
+2. Drop component ZIPs into the import area, or choose the folder that contains them.
+3. Review the archive checks, then select **PROCESS / IMPORT**.
+4. Export selected symbols when needed, or use **PURGE / DELETE** to remove imported parts.
+5. In **DRC Manager**, either apply the layer-count template or edit the project's rules directly. Applying a template replaces the active rules file.
 
-**Option B: Install from file**
+### Import components from EasyEDA
 
-1. Download the ZIP from the releases page: `https://github.com/Ihysol/kicad-library-manager/releases`
-2. In KiCad, open **Plugin and Content Manager**.
-3. Click **Install from File** and select the downloaded ZIP.
-4. Restart KiCad.
+Open the **EasyEDA** tab and enter one or more LCSC part numbers, such as `C2040`. To assign custom names, enter comma-separated pairs such as `C2040=ESP32, C20197=ESP32-WROOM`. The selected symbol, footprint, and 3D model use that name and their links update automatically. When both the symbol and footprint are selected, the manager also creates an export-style ZIP and moves it into `library_input` for distribution. An internet connection is required. Existing assets are kept unless **Overwrite existing assets** is selected.
 
-### Run from source (optional)
+## Configure Mouser Auto Order
 
-* Install dependencies and run the wx GUI:
-  ```bash
-  pip install -r library_manager/src/requirements.txt
-  python library_manager/src/gui_wx.py
-  ```
-* Or run the CLI:
-  ```bash
-  python library_manager/src/cli_main.py process path\\to\\part.zip --use-symbol-name
-  python library_manager/src/cli_main.py purge path\\to\\part.zip
-  python library_manager/src/cli_main.py export --symbols U1 U2
-  ```
+Submitting a cart reads the API key from `MOUSER_API_KEY`. Generating or loading a BOM does not require the key.
 
-### Workflow
+On Windows, add `MOUSER_API_KEY` as a **User** environment variable:
 
-1. Open a board in the PCB Editor and launch the plugin.
-2. Drop or select `.zip` files into `klm_data/library_input` (created next to the `.kicad_pro`).
-3. Pick ZIPs to import and press **PROCESS / IMPORT**.
-3. Use **PURGE / DELETE** to remove a part before re-importing.
-4. Switch to **Export Project Symbols** to export selected symbols into ZIPs.
-5. DRC tab applies the correct `.kicad_dru` template based on PCB layer count.
+1. Search the Start menu for **Edit environment variables for your account**.
+2. Under **User variables**, choose **New**. Set the variable name to `MOUSER_API_KEY` and its value to your Mouser API key.
+3. Close and reopen KiCad so it receives the updated environment.
 
----
+A machine-wide System variable is not required. Keep the key out of source files and commits.
 
-## Folder Structure (project-local)
+## Installation
 
-All runtime data lives under `klm_data/` next to your `.kicad_pro`:
+### Use the Plugin and Content Manager
 
-* **klm_data/library_input/** - Folder for `.zip` files or component definitions to be imported.
-* **klm_data/library_output/** - Destination for exported ZIPs.
-* **klm_data/imgs/** - Generated board images.
-* **library_manager/dru_templates/** - DRC templates consumed by the DRC tab.
+1. Open **Plugin and Content Manager** in KiCad.
+2. Add `https://ihysol.github.io/kicad-library-manager/repository.json` to the plugin repositories.
+3. Update the repositories, install **KiCad Library Manager**, and restart KiCad.
+
+### Install a release ZIP
+
+1. Download the ZIP from the [Ihysol releases page](https://github.com/Ihysol/kicad-library-manager/releases).
+2. In Plugin and Content Manager, choose **Install from File** and select the ZIP.
+3. Restart KiCad.
+
+## Run from source
+
+Install the dependencies from the repository root:
+
+```bash
+python -m pip install -r library_manager/src/requirements.txt
+```
+
+Set `KLM_PROJECT_DIR` to the folder containing your `.kicad_pro` file, then launch the GUI from PowerShell:
+
+```powershell
+$env:KLM_PROJECT_DIR = "C:\path\to\your\project"
+python library_manager/src/gui_wx.py
+```
+
+## Where your files go
+
+The plugin creates its runtime folders automatically. The default location depends on how you launch it:
+
+| Launch method | Runtime data folder |
+| --- | --- |
+| KiCad Plugin and Content Manager | `../data/klm_data/` relative to the project folder |
+| Run from source | `klm_data/` inside the project folder |
+
+Each runtime folder contains:
+
+```text
+klm_data/
+├── library_input/    # Component ZIP files
+├── library_output/   # Exported ZIP files
+└── images/           # Generated board and project images
+```
+
+By default, shared symbol, footprint, and 3D model libraries are stored in sibling `data/symbols/`, `data/footprints/`, and `data/3dmodels/` folders. Set `KLM_DATA_DIR`, `KLM_SYMBOL_LIB`, `KLM_FOOTPRINT_DIR`, or `KLM_3D_DIR` to use custom locations. DRC templates are included in `library_manager/dru_templates/`.
+
+## Build a plugin package
+
+From PowerShell at the repository root, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\build_pcm_package.ps1
+```
+
+The versioned ZIP is created in `dist/`. Install it through **Plugin and Content Manager → Install from File**.
 
 ## Credits
 
-* [Darexsh](https://github.com/Darexsh) - tester, debugger, and creative input
-
-## Build the executable
-
-```
-# Windows:
-pyinstaller --onefile --name kicad_library_manager --noconsole library_manager/src/gui_wx.py
-
-# Linux:
-pyinstaller --onefile --name kicad_library_manager --noconsole library_manager/src/gui_wx.py
-```
-
+- [Darexsh by Daniel Sichler](https://github.com/Darexsh) — feature development and implementation, code refactoring, bug fixes, GUI and workflow improvements, documentation, and testing.
