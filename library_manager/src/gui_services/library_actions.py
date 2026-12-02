@@ -19,6 +19,7 @@ except ImportError:
     import library_manager as _library_manager
 
 INPUT_ZIP_FOLDER = _library_manager.INPUT_ZIP_FOLDER
+OUTPUT_ZIP_FOLDER = _library_manager.OUTPUT_ZIP_FOLDER
 PROJECT_FOOTPRINT_LIB = _library_manager.PROJECT_FOOTPRINT_LIB
 PROJECT_SYMBOL_LIB = _library_manager.PROJECT_SYMBOL_LIB
 export_symbols = _library_manager.export_symbols
@@ -59,15 +60,73 @@ def update_existing_symbols_cache() -> Set[str]:
         return set()
 
 
+def _normalized_symbol_name(name: str) -> str:
+    base_name = SUB_PART_PATTERN.sub("", str(name))
+    return re.sub(r"[^a-z0-9]", "", base_name.casefold())
+
+
+def _symbol_names_from_zip(zf: zipfile.ZipFile, symbol_files: List[str]) -> Set[str]:
+    names: Set[str] = set()
+    for symbol_file in symbol_files:
+        try:
+            content = zf.read(symbol_file).decode("utf-8-sig")
+            tree = loads(content)
+        except Exception as exc:
+            logger.debug(f"Could not read symbols from {symbol_file}: {exc}")
+            continue
+        if not isinstance(tree, list):
+            continue
+        for element in tree[1:]:
+            if (
+                isinstance(element, list)
+                and len(element) > 1
+                and str(element[0]) == "symbol"
+            ):
+                names.add(_normalized_symbol_name(str(element[1])))
+    return {name for name in names if name}
+
+
+def _collect_exported_symbols() -> Set[str]:
+    """Collect symbols in exported packages, including EasyEDA ZIPs in input."""
+    exported_symbols: Set[str] = set()
+    package_paths = (
+        set(OUTPUT_ZIP_FOLDER.glob("*.zip")) if OUTPUT_ZIP_FOLDER.exists() else set()
+    )
+    if INPUT_ZIP_FOLDER.exists():
+        package_paths.update(
+            path
+            for path in INPUT_ZIP_FOLDER.glob("*.zip")
+            if path.stem.casefold().startswith("lib_")
+        )
+
+    for package_path in package_paths:
+        try:
+            with zipfile.ZipFile(package_path, "r") as zf:
+                symbol_files = [
+                    name
+                    for name in zf.namelist()
+                    if name.lower().endswith(".kicad_sym")
+                ]
+                exported_symbols.update(_symbol_names_from_zip(zf, symbol_files))
+        except Exception as exc:
+            logger.debug(f"Could not inspect exported package {package_path.name}: {exc}")
+    return exported_symbols
+
+
 # =========================
 # ZIP scanning
 # =========================
-def _classify_zip(zip_path: Path, existing_symbols: Set[str]) -> Dict[str, Any]:
+def _classify_zip(
+    zip_path: Path,
+    existing_symbols: Set[str],
+    exported_symbols: Set[str],
+) -> Dict[str, Any]:
     """Inspect one ZIP and return status metadata for the UI."""
     row = {
         "path": zip_path,
         "name": zip_path.name,
         "status": "NEW",
+        "export_status": "UNKNOWN",
         "tooltip": "No KiCad symbols found.",
     }
     try:
@@ -80,8 +139,19 @@ def _classify_zip(zip_path: Path, existing_symbols: Set[str]) -> Dict[str, Any]:
 
             if not sym_files:
                 row["status"] = "MISSING_SYMBOL"
+                row["export_status"] = "N/A"
                 row["tooltip"] = "ZIP does not contain any .kicad_sym files (symbols)."
                 return row
+
+            symbol_names = _symbol_names_from_zip(zf, sym_files)
+            if symbol_names:
+                exported_matches = symbol_names & exported_symbols
+                if exported_matches == symbol_names:
+                    row["export_status"] = "EXPORTED"
+                elif exported_matches:
+                    row["export_status"] = "PARTIAL"
+                else:
+                    row["export_status"] = "NOT EXPORTED"
 
             if not fp_files:
                 row["status"] = "MISSING_FOOTPRINT"
@@ -118,8 +188,9 @@ def scan_zip_folder(folder: Path) -> List[Dict[str, Any]]:
         logger.error(f"Folder not found at '{folder}'.")
         return []
     existing_symbols = update_existing_symbols_cache()
+    exported_symbols = _collect_exported_symbols()
     zip_paths = sorted(p for p in folder.glob("*.zip") if p.is_file())
-    return [_classify_zip(p, existing_symbols) for p in zip_paths]
+    return [_classify_zip(p, existing_symbols, exported_symbols) for p in zip_paths]
 
 
 # =========================

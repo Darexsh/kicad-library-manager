@@ -77,17 +77,18 @@ class MainFrameEventsMixin:
             event.Skip()
 
     def on_resize_zip_columns(self, event):
-        """Keep ZIP list columns evenly split (33% each) when resized."""
+        """Keep ZIP list columns evenly split when resized."""
         event.Skip()
         total_width = self.zip_file_list.GetClientSize().width
         toggle_col_width = 80  # keep the first checkbox column fixed
         usable_width = max(total_width - toggle_col_width, 0)
 
-        # Split remaining width equally among the 3 visible columns
-        col_width = usable_width // 3
+        # Split remaining width equally among the 4 visible columns
+        col_width = usable_width // 4
         self.zip_file_list.GetColumn(1).SetWidth(col_width)  # Archive Name
         self.zip_file_list.GetColumn(2).SetWidth(col_width)  # Status
-        self.zip_file_list.GetColumn(3).SetWidth(col_width)  # Delete
+        self.zip_file_list.GetColumn(3).SetWidth(col_width)  # Export Status
+        self.zip_file_list.GetColumn(4).SetWidth(col_width)  # Delete
 
     def on_delete_selected(self, event):
         """Delete selected symbols (and linked footprints + 3D models)."""
@@ -121,7 +122,7 @@ class MainFrameEventsMixin:
             return
 
         col = event.GetColumn()
-        if col != 3:
+        if col != 4:
             return
 
         if row >= len(self.zip_rows):

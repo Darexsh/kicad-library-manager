@@ -132,6 +132,9 @@ class MainFrameLayoutMixin:
         self.zip_col_include.SetAlignment(wx.ALIGN_CENTER)
         self.zip_col_name = self.zip_file_list.AppendTextColumn("Archive Name", width=300)
         self.zip_col_status = self.zip_file_list.AppendIconTextColumn("Status", width=250, align=wx.ALIGN_LEFT)
+        self.zip_col_export_status = self.zip_file_list.AppendTextColumn(
+            "Export Status", width=150
+        )
         self.zip_col_delete = self.zip_file_list.AppendTextColumn("Delete", width=80, align=wx.ALIGN_CENTER)
         self.zip_file_list.SetDropTarget(ZipFileDropTarget(self))
         self.zip_list_panel.SetDropTarget(ZipFileDropTarget(self))
