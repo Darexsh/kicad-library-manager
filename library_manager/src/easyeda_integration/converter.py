@@ -10,6 +10,7 @@ from sexpdata import Symbol, dumps, loads
 
 _EE_UNIT_MM = 0.254
 _SYMBOL_UNIT_MM = 0.254
+_SYMBOL_GRID_PX = 5
 _FOOTPRINT_SCHEMA = 20241229
 _LAYER_NAMES = {
     1: "F.Cu",
@@ -100,13 +101,24 @@ def _symbol_pin(fields, origin_x, origin_y) -> str | None:
         return None
 
     pin_type = {
+        "0": "unspecified",
         "1": "input",
         "2": "output",
         "3": "bidirectional",
         "4": "power_in",
-    }.get(settings[1], "passive")
-    x, y = _point(settings[3], settings[4], origin_x, origin_y, _SYMBOL_UNIT_MM)
-    rotation = int(_number(settings[5])) % 360
+    }.get(settings[1], "unspecified")
+    x_delta = (
+        round((_number(settings[3]) - origin_x) / _SYMBOL_GRID_PX)
+        * _SYMBOL_GRID_PX
+    )
+    y_delta = (
+        round((_number(settings[4]) - origin_y) / _SYMBOL_GRID_PX)
+        * _SYMBOL_GRID_PX
+    )
+    x = _fmt(x_delta * _SYMBOL_UNIT_MM)
+    y = _fmt(-y_delta * _SYMBOL_UNIT_MM)
+    # EasyEDA's pin angle points toward the symbol body; KiCad uses the opposite.
+    rotation = (int(_number(settings[5])) + 180) % 360
     number = settings[2].strip()
     if len(segments) > 4:
         num_data = segments[4].split("~")
@@ -226,6 +238,9 @@ def build_symbol(
         origin_x = _number(head.get("x"))
         origin_y = _number(head.get("y"))
         symbol_units = [data]
+
+    origin_x = round(origin_x / _SYMBOL_GRID_PX) * _SYMBOL_GRID_PX
+    origin_y = round(origin_y / _SYMBOL_GRID_PX) * _SYMBOL_GRID_PX
 
     reference = _safe_name(properties.get("pre") or "U", "U").replace("?", "")
     package_name = _safe_name(
